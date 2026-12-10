@@ -1,0 +1,5 @@
+* text=auto eol=lf
+/resources/**/*.json -text whitespace=cr-at-eol
+/resources/*.json -text
+/resources/renderer/** -text
+/resources/renderer/THIRD_PARTY_NOTICES.txt whitespace=cr-at-eol

@@ -1,0 +1,798 @@
+{
+  "capabilities_contract_version": "1.0.0",
+  "analyses": [
+    {
+      "analysis_id": "ranking.v1",
+      "algorithm_version": "1.0.0",
+      "description": "Deterministic v1 ranking analysis for CSV datasets.",
+      "required_roles": [
+        "dimension"
+      ],
+      "optional_roles": [
+        "measure"
+      ],
+      "resolution_profiles": [],
+      "normalization_profiles": [],
+      "result_variant": "ranking",
+      "render_marks": [
+        "ranking-svg.v1"
+      ],
+      "limits": {
+        "max_dimension_tokens_per_cell": 1000,
+        "max_expanded_contributions": 500000,
+        "max_distinct_buckets": 100000
+      },
+      "mcp_public": true,
+      "spec_schema": "schemas/analysis-spec.schema.json",
+      "result_schema": "schemas/analysis-result.schema.json"
+    },
+    {
+      "analysis_id": "matrix.v1",
+      "algorithm_version": "1.0.0",
+      "description": "Deterministic count-only matrix analysis over canonical normalized patent records.",
+      "required_roles": [],
+      "optional_roles": [],
+      "resolution_profiles": [
+        "column-alias.v2"
+      ],
+      "normalization_profiles": [],
+      "result_variant": "matrix",
+      "render_marks": [
+        "matrix-bubble-svg.v1",
+        "matrix-heatmap-svg.v1"
+      ],
+      "limits": {
+        "max_visible_cells": 400,
+        "max_expanded_contributions": 2000000
+      },
+      "mcp_public": true,
+      "spec_schema": "schemas/matrix-parameters-v1.schema.json",
+      "result_schema": "schemas/matrix-result-v1.schema.json"
+    },
+    {
+      "analysis_id": "timeline.v1",
+      "algorithm_version": "1.0.0",
+      "description": "Deterministic yearly series analysis with closed measures and top-N projection.",
+      "required_roles": [],
+      "optional_roles": [],
+      "resolution_profiles": [
+        "column-alias.v2"
+      ],
+      "normalization_profiles": [],
+      "result_variant": "series",
+      "render_marks": [
+        "series-line-svg.v1",
+        "series-stacked-bar-svg.v1"
+      ],
+      "limits": {
+        "max_top_n": 100,
+        "max_expanded_contributions": 1000000
+      },
+      "mcp_public": true,
+      "spec_schema": "schemas/timeline-parameters-v1.schema.json",
+      "result_schema": "schemas/timeline-result-v1.schema.json"
+    },
+    {
+      "analysis_id": "composition.v1",
+      "algorithm_version": "1.0.0",
+      "description": "Deterministic categorical composition analysis with closed measures and shares.",
+      "required_roles": [],
+      "optional_roles": [],
+      "resolution_profiles": [
+        "column-alias.v2"
+      ],
+      "normalization_profiles": [],
+      "result_variant": "composition",
+      "render_marks": [
+        "composition-bar-svg.v1",
+        "composition-pie-svg.v1"
+      ],
+      "limits": {
+        "max_top_n": 100,
+        "max_expanded_contributions": 500000
+      },
+      "mcp_public": true,
+      "spec_schema": "schemas/composition-parameters-v1.schema.json",
+      "result_schema": "schemas/composition-result-v1.schema.json"
+    },
+    {
+      "analysis_id": "growth.v1",
+      "algorithm_version": "1.0.0",
+      "description": "Deterministic count-based growth between two explicit endpoint years.",
+      "required_roles": [],
+      "optional_roles": [],
+      "resolution_profiles": [
+        "column-alias.v2"
+      ],
+      "normalization_profiles": [],
+      "result_variant": "series",
+      "render_marks": [
+        "series-line-svg.v1"
+      ],
+      "limits": {
+        "max_top_n": 20,
+        "max_label_json_bytes": 4096,
+        "max_expanded_contributions": 1000000,
+        "max_distinct_buckets": 100000
+      },
+      "mcp_public": true,
+      "spec_schema": "schemas/growth-parameters-v1.schema.json",
+      "result_schema": "schemas/growth-result-v1.schema.json"
+    },
+    {
+      "analysis_id": "concentration.v1",
+      "algorithm_version": "1.0.0",
+      "description": "Deterministic yearly HHI concentration over all category contributions.",
+      "required_roles": [],
+      "optional_roles": [],
+      "resolution_profiles": [
+        "column-alias.v2"
+      ],
+      "normalization_profiles": [],
+      "result_variant": "series",
+      "render_marks": [
+        "series-line-svg.v1"
+      ],
+      "limits": {
+        "max_year_buckets": 400,
+        "max_expanded_contributions": 1000000,
+        "max_distinct_buckets": 100000
+      },
+      "mcp_public": true,
+      "spec_schema": "schemas/concentration-parameters-v1.schema.json",
+      "result_schema": "schemas/concentration-result-v1.schema.json"
+    },
+    {
+      "analysis_id": "lifecycle.v1",
+      "algorithm_version": "1.0.0",
+      "description": "Deterministic peak-year and fixed five-year CAGR lifecycle analysis.",
+      "required_roles": [],
+      "optional_roles": [],
+      "resolution_profiles": [
+        "column-alias.v2"
+      ],
+      "normalization_profiles": [],
+      "result_variant": "points",
+      "render_marks": [
+        "points-bubble-svg.v1"
+      ],
+      "limits": {
+        "max_top_n": 20,
+        "max_label_json_bytes": 4096,
+        "max_output_points": 20,
+        "max_expanded_contributions": 1000000,
+        "max_distinct_buckets": 100000
+      },
+      "mcp_public": true,
+      "spec_schema": "schemas/lifecycle-parameters-v1.schema.json",
+      "result_schema": "schemas/lifecycle-result-v1.schema.json"
+    },
+    {
+      "analysis_id": "growth-quadrant.v1",
+      "algorithm_version": "1.0.0",
+      "description": "Long- and short-span half-period count changes.",
+      "required_roles": [],
+      "optional_roles": [],
+      "resolution_profiles": [
+        "column-alias.v2"
+      ],
+      "normalization_profiles": [],
+      "result_variant": "quadrant",
+      "render_marks": [
+        "growth-quadrant-svg.v1"
+      ],
+      "limits": {
+        "max_rows": 100000,
+        "max_normalized_tokens": 2000000,
+        "max_values_per_role": 100,
+        "max_label_json_bytes": 4096,
+        "max_expanded_contributions": 1000000,
+        "max_distinct_tracking_keys": 100000,
+        "max_result_bytes": 98304
+      },
+      "mcp_public": true,
+      "spec_schema": "schemas/growth-quadrant-parameters-v1.schema.json",
+      "result_schema": "schemas/growth-quadrant-result-v1.schema.json"
+    },
+    {
+      "analysis_id": "entry-exit.v1",
+      "algorithm_version": "1.0.0",
+      "description": "First and last observed years and recent activity.",
+      "required_roles": [],
+      "optional_roles": [],
+      "resolution_profiles": [
+        "column-alias.v2"
+      ],
+      "normalization_profiles": [],
+      "result_variant": "points",
+      "render_marks": [
+        "entry-exit-svg.v1"
+      ],
+      "limits": {
+        "max_rows": 100000,
+        "max_normalized_tokens": 2000000,
+        "max_values_per_role": 100,
+        "max_label_json_bytes": 4096,
+        "max_expanded_contributions": 1000000,
+        "max_distinct_tracking_keys": 100000,
+        "max_result_bytes": 98304
+      },
+      "mcp_public": true,
+      "spec_schema": "schemas/entry-exit-parameters-v1.schema.json",
+      "result_schema": "schemas/entry-exit-result-v1.schema.json"
+    },
+    {
+      "analysis_id": "citation.v1",
+      "algorithm_version": "1.0.0",
+      "description": "Top record-level citation counts, not applicant totals.",
+      "required_roles": [],
+      "optional_roles": [],
+      "resolution_profiles": [
+        "column-alias.v2"
+      ],
+      "normalization_profiles": [],
+      "result_variant": "points",
+      "render_marks": [
+        "citation-svg.v1"
+      ],
+      "limits": {
+        "max_rows": 100000,
+        "max_normalized_tokens": 2000000,
+        "max_values_per_role": 100,
+        "max_label_json_bytes": 4096,
+        "max_expanded_contributions": 1000000,
+        "max_distinct_tracking_keys": 100000,
+        "max_result_bytes": 98304
+      },
+      "mcp_public": true,
+      "spec_schema": "schemas/citation-parameters-v1.schema.json",
+      "result_schema": "schemas/citation-result-v1.schema.json"
+    },
+    {
+      "analysis_id": "matrix-composition.v1",
+      "algorithm_version": "1.0.0",
+      "description": "Category membership composition of an explicit matrix cell.",
+      "required_roles": [],
+      "optional_roles": [],
+      "resolution_profiles": [
+        "column-alias.v2"
+      ],
+      "normalization_profiles": [],
+      "result_variant": "composition",
+      "render_marks": [
+        "matrix-composition-svg.v1"
+      ],
+      "limits": {
+        "max_rows": 100000,
+        "max_normalized_tokens": 2000000,
+        "max_values_per_role": 100,
+        "max_label_json_bytes": 4096,
+        "max_expanded_contributions": 1000000,
+        "max_distinct_tracking_keys": 100000,
+        "max_result_bytes": 98304
+      },
+      "mcp_public": true,
+      "spec_schema": "schemas/matrix-composition-parameters-v1.schema.json",
+      "result_schema": "schemas/matrix-composition-result-v1.schema.json"
+    },
+    {
+      "analysis_id": "new-entrants.v1",
+      "algorithm_version": "1.0.0",
+      "description": "New-to-population applicants and classification membership shares.",
+      "required_roles": [],
+      "optional_roles": [],
+      "resolution_profiles": [
+        "column-alias.v2"
+      ],
+      "normalization_profiles": [],
+      "result_variant": "matrix",
+      "render_marks": [
+        "new-entrants-svg.v1"
+      ],
+      "limits": {
+        "max_rows": 100000,
+        "max_normalized_tokens": 2000000,
+        "max_values_per_role": 100,
+        "max_label_json_bytes": 4096,
+        "max_expanded_contributions": 1000000,
+        "max_distinct_tracking_keys": 100000,
+        "max_result_bytes": 98304
+      },
+      "mcp_public": true,
+      "spec_schema": "schemas/new-entrants-parameters-v1.schema.json",
+      "result_schema": "schemas/new-entrants-result-v1.schema.json"
+    },
+    {
+      "analysis_id": "compara.v1",
+      "algorithm_version": "1.0.0",
+      "description": "Explicit group A minus group B count matrix.",
+      "required_roles": [],
+      "optional_roles": [],
+      "resolution_profiles": [
+        "column-alias.v2"
+      ],
+      "normalization_profiles": [],
+      "result_variant": "matrix",
+      "render_marks": [
+        "compara-svg.v1"
+      ],
+      "limits": {
+        "max_rows": 100000,
+        "max_normalized_tokens": 2000000,
+        "max_values_per_role": 100,
+        "max_label_json_bytes": 4096,
+        "max_expanded_contributions": 1000000,
+        "max_distinct_tracking_keys": 100000,
+        "max_result_bytes": 98304
+      },
+      "mcp_public": true,
+      "spec_schema": "schemas/compara-parameters-v1.schema.json",
+      "result_schema": "schemas/compara-result-v1.schema.json"
+    },
+    {
+      "analysis_id": "cooccurrence.v1",
+      "algorithm_version": "1.0.0",
+      "description": "Symmetric, zero-diagonal unordered cooccurrence counts.",
+      "required_roles": [],
+      "optional_roles": [],
+      "resolution_profiles": [
+        "column-alias.v2"
+      ],
+      "normalization_profiles": [],
+      "result_variant": "matrix",
+      "render_marks": [
+        "cooccurrence-svg.v1"
+      ],
+      "limits": {
+        "max_rows": 100000,
+        "max_normalized_tokens": 2000000,
+        "max_values_per_role": 100,
+        "max_label_json_bytes": 4096,
+        "max_expanded_contributions": 1000000,
+        "max_distinct_tracking_keys": 100000,
+        "max_result_bytes": 98304
+      },
+      "mcp_public": true,
+      "spec_schema": "schemas/cooccurrence-parameters-v1.schema.json",
+      "result_schema": "schemas/cooccurrence-result-v1.schema.json"
+    },
+    {
+      "analysis_id": "collaboration-network.v1",
+      "algorithm_version": "1.0.0",
+      "description": "Bounded collaboration nodes and unordered links.",
+      "required_roles": [],
+      "optional_roles": [],
+      "resolution_profiles": [
+        "column-alias.v2"
+      ],
+      "normalization_profiles": [],
+      "result_variant": "network",
+      "render_marks": [
+        "collaboration-network-svg.v1"
+      ],
+      "limits": {
+        "max_rows": 100000,
+        "max_normalized_tokens": 2000000,
+        "max_values_per_role": 100,
+        "max_label_json_bytes": 4096,
+        "max_expanded_contributions": 1000000,
+        "max_distinct_tracking_keys": 100000,
+        "max_result_bytes": 98304
+      },
+      "mcp_public": true,
+      "spec_schema": "schemas/collaboration-network-parameters-v1.schema.json",
+      "result_schema": "schemas/collaboration-network-result-v1.schema.json"
+    },
+    {
+      "analysis_id": "uniqueness.v1",
+      "algorithm_version": "1.0.0",
+      "description": "Distinct exclusive items using full-population ownership.",
+      "required_roles": [],
+      "optional_roles": [],
+      "resolution_profiles": [
+        "column-alias.v2"
+      ],
+      "normalization_profiles": [],
+      "result_variant": "grouped-metrics",
+      "render_marks": [
+        "uniqueness-svg.v1"
+      ],
+      "limits": {
+        "max_rows": 100000,
+        "max_normalized_tokens": 2000000,
+        "max_values_per_role": 100,
+        "max_label_json_bytes": 4096,
+        "max_expanded_contributions": 1000000,
+        "max_distinct_tracking_keys": 100000,
+        "max_result_bytes": 98304
+      },
+      "mcp_public": true,
+      "spec_schema": "schemas/uniqueness-parameters-v1.schema.json",
+      "result_schema": "schemas/uniqueness-result-v1.schema.json"
+    },
+    {
+      "analysis_id": "shared-involvement.v1",
+      "algorithm_version": "1.0.0",
+      "description": "Shared items and once-per-record involvement counts.",
+      "required_roles": [],
+      "optional_roles": [],
+      "resolution_profiles": [
+        "column-alias.v2"
+      ],
+      "normalization_profiles": [],
+      "result_variant": "grouped-metrics",
+      "render_marks": [
+        "shared-involvement-svg.v1"
+      ],
+      "limits": {
+        "max_rows": 100000,
+        "max_normalized_tokens": 2000000,
+        "max_values_per_role": 100,
+        "max_label_json_bytes": 4096,
+        "max_expanded_contributions": 1000000,
+        "max_distinct_tracking_keys": 100000,
+        "max_result_bytes": 98304
+      },
+      "mcp_public": true,
+      "spec_schema": "schemas/shared-involvement-parameters-v1.schema.json",
+      "result_schema": "schemas/shared-involvement-result-v1.schema.json"
+    },
+    {
+      "analysis_id": "inventor-tracking.v1",
+      "algorithm_version": "1.0.0",
+      "description": "Annual co-invention clusters and observed applicant changes.",
+      "required_roles": [],
+      "optional_roles": [],
+      "resolution_profiles": [
+        "column-alias.v2"
+      ],
+      "normalization_profiles": [],
+      "result_variant": "network",
+      "render_marks": [
+        "inventor-tracking-svg.v1"
+      ],
+      "limits": {
+        "max_rows": 100000,
+        "max_normalized_tokens": 2000000,
+        "max_values_per_role": 100,
+        "max_label_json_bytes": 4096,
+        "max_expanded_contributions": 1000000,
+        "max_distinct_tracking_keys": 100000,
+        "max_result_bytes": 196608,
+        "max_inventors": 20,
+        "max_year_span": 12
+      },
+      "mcp_public": true,
+      "spec_schema": "schemas/inventor-tracking-parameters-v1.schema.json",
+      "result_schema": "schemas/inventor-tracking-result-v1.schema.json"
+    },
+    {
+      "analysis_id": "inventor-network.v1",
+      "algorithm_version": "1.0.0",
+      "description": "Full observed co-invention graph; not employment evidence.",
+      "required_roles": [],
+      "optional_roles": [],
+      "resolution_profiles": [],
+      "normalization_profiles": [],
+      "result_variant": "network",
+      "render_marks": [
+        "inventor-network-svg.v1"
+      ],
+      "limits": {
+        "max_rows": 5000,
+        "max_units": 5000,
+        "max_people": 200,
+        "max_pair_expansions": 50000,
+        "max_columns": 128,
+        "max_sidecar_bytes": 1048576,
+        "max_sidecar_rows": 5000,
+        "max_statistics_bytes": 204800,
+        "max_result_bytes": 262144,
+        "max_edges": 5000,
+        "precision_decimal_places": 12,
+        "max_fraction_bits": 128
+      },
+      "mcp_public": true,
+      "spec_schema": "schemas/inventor-network-parameters-v1.schema.json",
+      "result_schema": "schemas/inventor-network-result-v1.schema.json"
+    },
+    {
+      "analysis_id": "inventor-ego-network.v1",
+      "algorithm_version": "1.0.0",
+      "description": "Literal-focus ego view retaining full-graph metrics.",
+      "required_roles": [],
+      "optional_roles": [],
+      "resolution_profiles": [],
+      "normalization_profiles": [],
+      "result_variant": "network",
+      "render_marks": [
+        "inventor-ego-network-svg.v1"
+      ],
+      "limits": {
+        "max_rows": 5000,
+        "max_units": 5000,
+        "max_people": 200,
+        "max_pair_expansions": 50000,
+        "max_columns": 128,
+        "max_sidecar_bytes": 1048576,
+        "max_sidecar_rows": 5000,
+        "max_statistics_bytes": 204800,
+        "max_result_bytes": 262144,
+        "max_edges": 5000,
+        "precision_decimal_places": 12,
+        "max_fraction_bits": 128
+      },
+      "mcp_public": true,
+      "spec_schema": "schemas/inventor-ego-network-parameters-v1.schema.json",
+      "result_schema": "schemas/inventor-ego-network-result-v1.schema.json"
+    },
+    {
+      "analysis_id": "inventor-technology.v1",
+      "algorithm_version": "1.0.0",
+      "description": "Witnessed technology profiles with full-population references.",
+      "required_roles": [],
+      "optional_roles": [],
+      "resolution_profiles": [],
+      "normalization_profiles": [],
+      "result_variant": "matrix",
+      "render_marks": [
+        "inventor-technology-svg.v1"
+      ],
+      "limits": {
+        "max_rows": 5000,
+        "max_units": 5000,
+        "max_people": 200,
+        "max_pair_expansions": 50000,
+        "max_columns": 128,
+        "max_sidecar_bytes": 1048576,
+        "max_sidecar_rows": 5000,
+        "max_statistics_bytes": 204800,
+        "max_result_bytes": 262144,
+        "precision_decimal_places": 12,
+        "max_fraction_bits": 128
+      },
+      "mcp_public": true,
+      "spec_schema": "schemas/inventor-technology-parameters-v1.schema.json",
+      "result_schema": "schemas/inventor-technology-result-v1.schema.json"
+    },
+    {
+      "analysis_id": "inventor-activity.v1",
+      "algorithm_version": "1.0.0",
+      "description": "Annual patent activity; absence is not inactivity or retirement.",
+      "required_roles": [],
+      "optional_roles": [],
+      "resolution_profiles": [],
+      "normalization_profiles": [],
+      "result_variant": "network",
+      "render_marks": [
+        "inventor-activity-svg.v1"
+      ],
+      "limits": {
+        "max_rows": 5000,
+        "max_units": 5000,
+        "max_people": 200,
+        "max_pair_expansions": 50000,
+        "max_columns": 128,
+        "max_sidecar_bytes": 1048576,
+        "max_sidecar_rows": 5000,
+        "max_statistics_bytes": 204800,
+        "max_result_bytes": 262144,
+        "max_edges": 5000,
+        "max_year_span": 30,
+        "precision_decimal_places": 12,
+        "max_fraction_bits": 128
+      },
+      "mcp_public": true,
+      "spec_schema": "schemas/inventor-activity-parameters-v1.schema.json",
+      "result_schema": "schemas/inventor-activity-result-v1.schema.json"
+    },
+    {
+      "analysis_id": "inventor-cluster-flow.v1",
+      "algorithm_version": "1.0.0",
+      "description": "Adjacent-calendar observed community membership flows.",
+      "required_roles": [],
+      "optional_roles": [],
+      "resolution_profiles": [],
+      "normalization_profiles": [],
+      "result_variant": "network",
+      "render_marks": [
+        "inventor-cluster-flow-svg.v1"
+      ],
+      "limits": {
+        "max_rows": 5000,
+        "max_units": 5000,
+        "max_people": 200,
+        "max_pair_expansions": 50000,
+        "max_columns": 128,
+        "max_sidecar_bytes": 1048576,
+        "max_sidecar_rows": 5000,
+        "max_statistics_bytes": 204800,
+        "max_result_bytes": 262144,
+        "max_edges": 5000,
+        "max_year_span": 30,
+        "precision_decimal_places": 12,
+        "max_fraction_bits": 128
+      },
+      "mcp_public": true,
+      "spec_schema": "schemas/inventor-cluster-flow-parameters-v1.schema.json",
+      "result_schema": "schemas/inventor-cluster-flow-result-v1.schema.json"
+    },
+    {
+      "analysis_id": "inventor-similarity.v1",
+      "algorithm_version": "1.0.0",
+      "description": "Neutral full-pool technology features and cosine similarities.",
+      "required_roles": [],
+      "optional_roles": [],
+      "resolution_profiles": [],
+      "normalization_profiles": [],
+      "result_variant": "points",
+      "render_marks": [
+        "inventor-similarity-svg.v1"
+      ],
+      "limits": {
+        "max_rows": 5000,
+        "max_units": 5000,
+        "max_people": 200,
+        "max_pair_expansions": 50000,
+        "max_columns": 128,
+        "max_sidecar_bytes": 1048576,
+        "max_sidecar_rows": 5000,
+        "max_statistics_bytes": 204800,
+        "max_result_bytes": 262144,
+        "precision_decimal_places": 12,
+        "max_fraction_bits": 128
+      },
+      "mcp_public": true,
+      "spec_schema": "schemas/inventor-similarity-parameters-v1.schema.json",
+      "result_schema": "schemas/inventor-similarity-result-v1.schema.json"
+    },
+    {
+      "analysis_id": "inventor-impact.v1",
+      "algorithm_version": "1.0.0",
+      "description": "Explicit-snapshot patent citation metrics; not personal ability.",
+      "required_roles": [],
+      "optional_roles": [],
+      "resolution_profiles": [],
+      "normalization_profiles": [],
+      "result_variant": "points",
+      "render_marks": [
+        "inventor-impact-svg.v1"
+      ],
+      "limits": {
+        "max_rows": 5000,
+        "max_units": 5000,
+        "max_people": 200,
+        "max_pair_expansions": 50000,
+        "max_columns": 128,
+        "max_sidecar_bytes": 1048576,
+        "max_sidecar_rows": 5000,
+        "max_statistics_bytes": 204800,
+        "max_result_bytes": 262144,
+        "max_year_span": 30,
+        "precision_decimal_places": 12,
+        "max_fraction_bits": 128
+      },
+      "mcp_public": true,
+      "spec_schema": "schemas/inventor-impact-parameters-v1.schema.json",
+      "result_schema": "schemas/inventor-impact-result-v1.schema.json"
+    },
+    {
+      "analysis_id": "inventor-mobility.v1",
+      "algorithm_version": "1.0.0",
+      "description": "Patent-applicant episodes and separately reviewed move candidates.",
+      "required_roles": [],
+      "optional_roles": [],
+      "resolution_profiles": [],
+      "normalization_profiles": [],
+      "result_variant": "network",
+      "render_marks": [
+        "inventor-mobility-svg.v1"
+      ],
+      "limits": {
+        "max_rows": 5000,
+        "max_units": 5000,
+        "max_people": 200,
+        "max_pair_expansions": 50000,
+        "max_columns": 128,
+        "max_sidecar_bytes": 1048576,
+        "max_sidecar_rows": 5000,
+        "max_statistics_bytes": 204800,
+        "max_result_bytes": 262144,
+        "max_year_span": 30,
+        "max_association_rows": 5000,
+        "max_candidate_rows": 5000,
+        "max_comparisons": 200000
+      },
+      "mcp_public": true,
+      "spec_schema": "schemas/inventor-mobility-parameters-v1.schema.json",
+      "result_schema": "schemas/inventor-mobility-result-v1.schema.json"
+    },
+    {
+      "analysis_id": "inventor-mobility-flow.v1",
+      "algorithm_version": "1.0.0",
+      "description": "Conservative directed legal or historical-group candidate flows.",
+      "required_roles": [],
+      "optional_roles": [],
+      "resolution_profiles": [],
+      "normalization_profiles": [],
+      "result_variant": "network",
+      "render_marks": [
+        "inventor-mobility-flow-svg.v1"
+      ],
+      "limits": {
+        "max_rows": 5000,
+        "max_units": 5000,
+        "max_people": 200,
+        "max_pair_expansions": 50000,
+        "max_columns": 128,
+        "max_sidecar_bytes": 1048576,
+        "max_sidecar_rows": 5000,
+        "max_statistics_bytes": 204800,
+        "max_result_bytes": 262144,
+        "max_year_span": 30,
+        "max_association_rows": 5000,
+        "max_candidate_rows": 5000,
+        "max_comparisons": 200000,
+        "precision_decimal_places": 12,
+        "max_fraction_bits": 128,
+        "max_flow_contributions": 5000
+      },
+      "mcp_public": true,
+      "spec_schema": "schemas/inventor-mobility-flow-parameters-v1.schema.json",
+      "result_schema": "schemas/inventor-mobility-flow-result-v1.schema.json"
+    },
+    {
+      "analysis_id": "inventor-mobility-evidence.v1",
+      "algorithm_version": "1.0.0",
+      "description": "Stable candidate evidence and review audit tables; no SVG.",
+      "required_roles": [],
+      "optional_roles": [],
+      "resolution_profiles": [],
+      "normalization_profiles": [],
+      "result_variant": "grouped-metrics",
+      "render_marks": [],
+      "limits": {
+        "max_rows": 5000,
+        "max_units": 5000,
+        "max_people": 200,
+        "max_pair_expansions": 50000,
+        "max_columns": 128,
+        "max_sidecar_bytes": 1048576,
+        "max_sidecar_rows": 5000,
+        "max_statistics_bytes": 204800,
+        "max_result_bytes": 262144,
+        "max_year_span": 30,
+        "max_association_rows": 5000,
+        "max_candidate_rows": 5000,
+        "max_comparisons": 200000
+      },
+      "mcp_public": true,
+      "spec_schema": "schemas/inventor-mobility-evidence-parameters-v1.schema.json",
+      "result_schema": "schemas/inventor-mobility-evidence-result-v1.schema.json"
+    },
+    {
+      "analysis_id": "ranking.v2",
+      "algorithm_version": "1.0.0",
+      "description": "Ranking over shared v2 filters and family representatives.",
+      "required_roles": [],
+      "optional_roles": [],
+      "resolution_profiles": [
+        "column-alias.v2"
+      ],
+      "normalization_profiles": [],
+      "result_variant": "ranking",
+      "render_marks": [
+        "ranking-svg.v1"
+      ],
+      "limits": {
+        "max_dimension_tokens_per_cell": 1000,
+        "max_expanded_contributions": 500000,
+        "max_distinct_buckets": 100000,
+        "max_top_n": 100
+      },
+      "mcp_public": true,
+      "spec_schema": "schemas/ranking-parameters-v2.schema.json",
+      "result_schema": "schemas/ranking-result-v2.schema.json"
+    }
+  ]
+}

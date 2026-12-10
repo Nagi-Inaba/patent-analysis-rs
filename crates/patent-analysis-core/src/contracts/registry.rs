@@ -1,0 +1,42 @@
+use crate::errors::AnalysisContractError;
+
+pub const COMPOSITION: &str = "composition.v1";
+
+pub(crate) struct Advanced {
+    pub roles: &'static [&'static str],
+    pub variant: &'static str,
+}
+
+pub(crate) fn advanced(id: &str) -> Option<Advanced> {
+    let (roles, variant): (&[&str], &str) = match id {
+        "citation.v1" => (&["date_role", "label_role", "citation_role"], "points"),
+        "compara.v1" => (&["x_role", "y_role", "group_role"], "matrix"),
+        "cooccurrence.v1" => (&["category_role"], "matrix"),
+        "collaboration-network.v1" => (&["category_role"], "network"),
+        "entry-exit.v1" => (&["date_role", "category_role"], "points"),
+        "growth-quadrant.v1" => (&["date_role", "category_role"], "quadrant"),
+        "matrix-composition.v1" => (&["x_role", "y_role", "category_role"], "composition"),
+        "new-entrants.v1" => (
+            &["date_role", "applicant_role", "classification_role"],
+            "matrix",
+        ),
+        "shared-involvement.v1" | "uniqueness.v1" => {
+            (&["group_role", "item_role"], "grouped-metrics")
+        }
+        "inventor-tracking.v1" => (&["date_role", "inventor_role", "applicant_role"], "network"),
+        _ => return None,
+    };
+    Some(Advanced { roles, variant })
+}
+
+pub fn supported(id: &str) -> Result<(), AnalysisContractError> {
+    match id {
+        COMPOSITION | "ranking.v1" | "ranking.v2" | "matrix.v1" | "timeline.v1" | "growth.v1"
+        | "concentration.v1" | "lifecycle.v1" => Ok(()),
+        id if advanced(id).is_some() || crate::inventor::contract::variant(id).is_some() => Ok(()),
+
+        _ => Err(AnalysisContractError(
+            "unknown analysis_id for analysis contract v2",
+        )),
+    }
+}

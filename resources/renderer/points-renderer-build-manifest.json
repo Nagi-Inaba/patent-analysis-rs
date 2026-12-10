@@ -1,0 +1,9 @@
+{
+  "bootstrap_sha256": "69b86dbf693a2fbbd943fb3503a5698da4299248e1d939887176478adf26262e",
+  "build_tool_id": "patent-analysis.renderer-bundler",
+  "build_tool_version": "1.0.0",
+  "echarts_version": "6.1.0",
+  "renderer_build_manifest_version": "1.0.0",
+  "renderer_bundle_sha256": "2798df1e7feb5686b270d92772fb82e44fb375fc68f7ecf5a0074b8b465b6793",
+  "renderer_protocol_version": "1.0.0"
+}

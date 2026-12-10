@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:patent-analysis:render-spec:1.0.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "render_spec_contract_version",
+    "renderer_kind",
+    "locale",
+    "timezone",
+    "width",
+    "height",
+    "font_family",
+    "animation",
+    "axis_label_max_graphemes",
+    "echarts_version",
+    "render_profile_id"
+  ],
+  "properties": {
+    "render_spec_contract_version": {"const": "1.0.0"},
+    "renderer_kind": {"const": "ranking.horizontal_bar.svg"},
+    "locale": {"const": "ja-JP"},
+    "palette": {"enum": ["standard", "colorblind", "monochrome", "high-contrast"]},
+    "timezone": {"const": "UTC"},
+    "width": {"const": 1200},
+    "height": {"type": "integer", "minimum": 675, "maximum": 4096},
+    "font_family": {"const": "Yu Gothic UI, Yu Gothic, Meiryo, sans-serif"},
+    "animation": {"const": false},
+    "axis_label_max_graphemes": {"const": 28},
+    "echarts_version": {"const": "6.1.0"},
+    "render_profile_id": {"const": "ranking-svg-ja-jp-node24-echarts6.v1"}
+  }
+}

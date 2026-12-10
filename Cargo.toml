@@ -1,0 +1,23 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/patent-analysis-core",
+    "crates/patent-analysis-cli",
+    "crates/patent-analysis-mcp",
+]
+
+[workspace.package]
+version = "0.2.0"
+edition = "2024"
+license = "Apache-2.0"
+
+[workspace.dependencies]
+memchr = "2.7"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.10"
+unicode-normalization = "=0.1.24"
+regex = "1"
+jsonschema = { version = "0.30", default-features = false }
+ryu = "1"
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_WindowsProgramming"] }

@@ -1,0 +1,5 @@
+/target/
+/.verify/
+/.local-bin/
+/.code-review-graph/
+__pycache__/

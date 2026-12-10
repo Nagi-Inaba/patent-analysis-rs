@@ -1,0 +1,25 @@
+{
+  "contract_version": "1.0.0",
+  "schema_id": "urn:patent-analysis:operation-plan:1.0.0",
+  "operations": [
+    "add_analysis_note",
+    "aggregate_dataset",
+    "apply_selection_set",
+    "clear_filter",
+    "create_analysis",
+    "create_selection_set",
+    "draft_report_section",
+    "drilldown_from_chart_element",
+    "export_report_draft",
+    "inspect_schema",
+    "query_rows",
+    "rerender_chart",
+    "save_snapshot",
+    "set_filter",
+    "set_render_mode"
+  ],
+  "commands": [
+    "contract",
+    "validate-plan"
+  ]
+}

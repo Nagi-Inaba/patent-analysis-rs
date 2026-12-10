@@ -1,0 +1,13 @@
+[package]
+name = "patent-analysis-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "patent-analysis"
+path = "src/main.rs"
+
+[dependencies]
+patent-analysis-core = { path = "../patent-analysis-core" }
+serde_json.workspace = true

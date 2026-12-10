@@ -1,0 +1,159 @@
+[
+  {
+    "description": "List local MCP-approved analyses and schemas; optionally check the renderer runtime.",
+    "inputSchema": {
+      "properties": {
+        "check_runtime": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "type": "object",
+      "additionalProperties": false
+    },
+    "name": "patent_analysis.capabilities"
+  },
+  {
+    "description": "Return one MCP-approved public JSON Schema.",
+    "inputSchema": {
+      "properties": {
+        "schema_name": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "schema_name"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "name": "patent_analysis.schema"
+  },
+  {
+    "description": "Inspect local CSV or JSON metadata without raw rows or samples.",
+    "inputSchema": {
+      "properties": {
+        "input_root_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "input_root_id",
+        "path"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "name": "patent_analysis.inspect"
+  },
+  {
+    "description": "Validate one closed analysis spec; optionally preflight approved input metadata without running the analysis.",
+    "inputSchema": {
+      "properties": {
+        "spec": {
+          "type": "object"
+        },
+        "input_root_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "spec"
+      ],
+      "type": "object",
+      "additionalProperties": false,
+      "dependentRequired": {
+        "input_root_id": [
+          "path"
+        ],
+        "path": [
+          "input_root_id"
+        ]
+      }
+    },
+    "name": "patent_analysis.validate_spec"
+  },
+  {
+    "description": "Run one MCP-approved local aggregate analysis.",
+    "inputSchema": {
+      "properties": {
+        "input_root_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "spec": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "input_root_id",
+        "path",
+        "spec"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "name": "patent_analysis.analyze"
+  },
+  {
+    "description": "Render one approved analysis to a relative local receipt.",
+    "inputSchema": {
+      "properties": {
+        "output_root_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "output_path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "analysis_handle": {
+          "type": "string",
+          "minLength": 32
+        },
+        "mark": {
+          "type": "string",
+          "minLength": 1
+        },
+        "value_labels": {
+          "enum": [
+            "hidden",
+            "shown"
+          ]
+        },
+        "palette": {
+          "enum": [
+            "standard",
+            "colorblind",
+            "monochrome",
+            "high-contrast"
+          ]
+        }
+      },
+      "required": [
+        "output_root_id",
+        "output_path",
+        "analysis_handle",
+        "mark"
+      ],
+      "type": "object",
+      "additionalProperties": false
+    },
+    "name": "patent_analysis.render"
+  }
+]
