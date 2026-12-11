@@ -35,7 +35,7 @@
       "resolution_profiles": [
         "column-alias.v2"
       ],
-      "normalization_profiles": [],
+      "normalization_profiles": ["applicant.extended.v1", "name.cjk-compact.v1", "date.auto.v1"],
       "result_variant": "matrix",
       "render_marks": [
         "matrix-bubble-svg.v1",
@@ -58,7 +58,7 @@
       "resolution_profiles": [
         "column-alias.v2"
       ],
-      "normalization_profiles": [],
+      "normalization_profiles": ["applicant.extended.v1", "name.cjk-compact.v1", "date.auto.v1"],
       "result_variant": "series",
       "render_marks": [
         "series-line-svg.v1",
@@ -81,7 +81,7 @@
       "resolution_profiles": [
         "column-alias.v2"
       ],
-      "normalization_profiles": [],
+      "normalization_profiles": ["applicant.extended.v1", "name.cjk-compact.v1", "date.auto.v1"],
       "result_variant": "composition",
       "render_marks": [
         "composition-bar-svg.v1",
@@ -104,7 +104,7 @@
       "resolution_profiles": [
         "column-alias.v2"
       ],
-      "normalization_profiles": [],
+      "normalization_profiles": ["applicant.extended.v1", "name.cjk-compact.v1", "date.auto.v1"],
       "result_variant": "series",
       "render_marks": [
         "series-line-svg.v1"
@@ -128,7 +128,7 @@
       "resolution_profiles": [
         "column-alias.v2"
       ],
-      "normalization_profiles": [],
+      "normalization_profiles": ["applicant.extended.v1", "name.cjk-compact.v1", "date.auto.v1"],
       "result_variant": "series",
       "render_marks": [
         "series-line-svg.v1"
@@ -151,7 +151,7 @@
       "resolution_profiles": [
         "column-alias.v2"
       ],
-      "normalization_profiles": [],
+      "normalization_profiles": ["applicant.extended.v1", "name.cjk-compact.v1", "date.auto.v1"],
       "result_variant": "points",
       "render_marks": [
         "points-bubble-svg.v1"
@@ -176,7 +176,7 @@
       "resolution_profiles": [
         "column-alias.v2"
       ],
-      "normalization_profiles": [],
+      "normalization_profiles": ["applicant.extended.v1", "name.cjk-compact.v1", "date.auto.v1"],
       "result_variant": "quadrant",
       "render_marks": [
         "growth-quadrant-svg.v1"
@@ -203,7 +203,7 @@
       "resolution_profiles": [
         "column-alias.v2"
       ],
-      "normalization_profiles": [],
+      "normalization_profiles": ["applicant.extended.v1", "name.cjk-compact.v1", "date.auto.v1"],
       "result_variant": "points",
       "render_marks": [
         "entry-exit-svg.v1"
@@ -230,7 +230,7 @@
       "resolution_profiles": [
         "column-alias.v2"
       ],
-      "normalization_profiles": [],
+      "normalization_profiles": ["applicant.extended.v1", "name.cjk-compact.v1", "date.auto.v1"],
       "result_variant": "points",
       "render_marks": [
         "citation-svg.v1"
@@ -257,7 +257,7 @@
       "resolution_profiles": [
         "column-alias.v2"
       ],
-      "normalization_profiles": [],
+      "normalization_profiles": ["applicant.extended.v1", "name.cjk-compact.v1", "date.auto.v1"],
       "result_variant": "composition",
       "render_marks": [
         "matrix-composition-svg.v1"
@@ -284,7 +284,7 @@
       "resolution_profiles": [
         "column-alias.v2"
       ],
-      "normalization_profiles": [],
+      "normalization_profiles": ["applicant.extended.v1", "name.cjk-compact.v1", "date.auto.v1"],
       "result_variant": "matrix",
       "render_marks": [
         "new-entrants-svg.v1"
@@ -311,7 +311,7 @@
       "resolution_profiles": [
         "column-alias.v2"
       ],
-      "normalization_profiles": [],
+      "normalization_profiles": ["applicant.extended.v1", "name.cjk-compact.v1", "date.auto.v1"],
       "result_variant": "matrix",
       "render_marks": [
         "compara-svg.v1"
@@ -338,7 +338,7 @@
       "resolution_profiles": [
         "column-alias.v2"
       ],
-      "normalization_profiles": [],
+      "normalization_profiles": ["applicant.extended.v1", "name.cjk-compact.v1", "date.auto.v1"],
       "result_variant": "matrix",
       "render_marks": [
         "cooccurrence-svg.v1"
@@ -365,7 +365,7 @@
       "resolution_profiles": [
         "column-alias.v2"
       ],
-      "normalization_profiles": [],
+      "normalization_profiles": ["applicant.extended.v1", "name.cjk-compact.v1", "date.auto.v1"],
       "result_variant": "network",
       "render_marks": [
         "collaboration-network-svg.v1"
@@ -392,7 +392,7 @@
       "resolution_profiles": [
         "column-alias.v2"
       ],
-      "normalization_profiles": [],
+      "normalization_profiles": ["applicant.extended.v1", "name.cjk-compact.v1", "date.auto.v1"],
       "result_variant": "grouped-metrics",
       "render_marks": [
         "uniqueness-svg.v1"
@@ -419,7 +419,7 @@
       "resolution_profiles": [
         "column-alias.v2"
       ],
-      "normalization_profiles": [],
+      "normalization_profiles": ["applicant.extended.v1", "name.cjk-compact.v1", "date.auto.v1"],
       "result_variant": "grouped-metrics",
       "render_marks": [
         "shared-involvement-svg.v1"
@@ -446,7 +446,7 @@
       "resolution_profiles": [
         "column-alias.v2"
       ],
-      "normalization_profiles": [],
+      "normalization_profiles": ["applicant.extended.v1", "name.cjk-compact.v1", "date.auto.v1"],
       "result_variant": "network",
       "render_marks": [
         "inventor-tracking-svg.v1"
@@ -779,7 +779,7 @@
       "resolution_profiles": [
         "column-alias.v2"
       ],
-      "normalization_profiles": [],
+      "normalization_profiles": ["applicant.extended.v1", "name.cjk-compact.v1", "date.auto.v1"],
       "result_variant": "ranking",
       "render_marks": [
         "ranking-svg.v1"
@@ -793,6 +793,79 @@
       "mcp_public": true,
       "spec_schema": "schemas/ranking-parameters-v2.schema.json",
       "result_schema": "schemas/ranking-result-v2.schema.json"
+    },
+    {
+      "analysis_id": "rta.v1",
+      "algorithm_version": "1.0.0",
+      "description": "Revealed technology advantage across applicants and classifications.",
+      "required_roles": [],
+      "optional_roles": [],
+      "resolution_profiles": [
+        "column-alias.v2"
+      ],
+      "normalization_profiles": [
+        "applicant.extended.v1",
+        "name.cjk-compact.v1",
+        "date.auto.v1"
+      ],
+      "result_variant": "matrix",
+      "render_marks": [],
+      "limits": {
+        "max_result_cells": 2000,
+        "max_expanded_contributions": 1000000,
+        "max_top_n": 100
+      },
+      "mcp_public": true,
+      "spec_schema": "schemas/rta-parameters-v1.schema.json",
+      "result_schema": "schemas/rta-result-v1.schema.json"
+    },
+    {
+      "analysis_id": "portfolio-diversity.v1",
+      "algorithm_version": "1.0.0",
+      "description": "Portfolio concentration, diversity and optional endpoint growth metrics.",
+      "required_roles": [],
+      "optional_roles": [],
+      "resolution_profiles": [
+        "column-alias.v2"
+      ],
+      "normalization_profiles": [
+        "applicant.extended.v1",
+        "name.cjk-compact.v1",
+        "date.auto.v1"
+      ],
+      "result_variant": "grouped-metrics",
+      "render_marks": [],
+      "limits": {
+        "max_metric_rows": 2000,
+        "max_expanded_contributions": 1000000
+      },
+      "mcp_public": true,
+      "spec_schema": "schemas/portfolio-diversity-parameters-v1.schema.json",
+      "result_schema": "schemas/portfolio-diversity-result-v1.schema.json"
+    },
+    {
+      "analysis_id": "family-footprint.v1",
+      "algorithm_version": "1.0.0",
+      "description": "Family size distribution and applicant by filing jurisdiction counts.",
+      "required_roles": [],
+      "optional_roles": [],
+      "resolution_profiles": [
+        "column-alias.v2"
+      ],
+      "normalization_profiles": [
+        "applicant.extended.v1",
+        "name.cjk-compact.v1",
+        "date.auto.v1"
+      ],
+      "result_variant": "matrix",
+      "render_marks": [],
+      "limits": {
+        "max_matrix_cells": 2000,
+        "max_expanded_contributions": 1000000
+      },
+      "mcp_public": true,
+      "spec_schema": "schemas/family-footprint-parameters-v1.schema.json",
+      "result_schema": "schemas/family-footprint-result-v1.schema.json"
     }
   ]
 }

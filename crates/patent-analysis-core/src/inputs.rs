@@ -8,7 +8,7 @@ use crate::{
     access::{self, MAX_BYTES},
     catalog::Catalog,
     csv_v2::{self, Projection},
-    normalize::{RoleKind, classification::Level},
+    normalize::{Profiles, RoleKind, classification::Level, date},
     population::{Family, Filter, Matcher},
     unicode16::trim,
 };
@@ -52,7 +52,8 @@ pub struct AnalysisSpec {
     pub include_other: bool,
     pub(crate) document: Value,
     pub(crate) roles: Vec<String>,
-    normalized_roles: Vec<RoleKind>,
+    pub(crate) normalized_roles: Vec<RoleKind>,
+    pub(crate) profiles: Profiles,
     pub(crate) bindings: Map<String, Value>,
     pub(crate) use_profile: bool,
     pub(crate) has_profile: bool,
@@ -207,13 +208,14 @@ impl AnalysisSpec {
         let valid_levels = levels
             .iter()
             .all(|(name, _)| roles.iter().any(|role| role == name));
+        let profiles = Profiles::read(&value);
         let normalized_roles = roles
             .iter()
             .map(|name| {
                 let level = levels
                     .iter()
                     .find_map(|(role, level)| (*role == name).then_some(*level));
-                RoleKind::from_role(name, level)
+                profiles.role(name, RoleKind::from_role(name, level), parameters)
             })
             .collect();
         let family = match population["family_mode"].as_str()? {
@@ -268,6 +270,7 @@ impl AnalysisSpec {
             document: value,
             roles,
             normalized_roles,
+            profiles,
             bindings,
             use_profile: !complete && has_profile,
             has_profile,
@@ -330,10 +333,17 @@ impl Projection for Projected<'_> {
         let (family_id, date) = if let Some(family) = &self.spec.family {
             (
                 self.cells[family.role].clone(),
-                family
-                    .date
-                    .as_ref()
-                    .map_or_else(String::new, |(index, _)| self.cells[*index].clone()),
+                family.date.as_ref().map_or_else(String::new, |(index, _)| {
+                    let raw = &self.cells[*index];
+                    if self.spec.profiles.date {
+                        match date::auto(raw) {
+                            Some(date::AutoDate::Day(day)) => day.to_string(),
+                            _ => String::new(),
+                        }
+                    } else {
+                        raw.clone()
+                    }
+                }),
             )
         } else {
             (String::new(), String::new())

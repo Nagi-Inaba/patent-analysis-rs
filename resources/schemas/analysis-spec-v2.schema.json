@@ -18,7 +18,8 @@
     "resolution": {"$ref": "#/$defs/resolution"},
     "normalization": {"$ref": "#/$defs/normalization"},
     "population": {"$ref": "#/$defs/population"},
-    "parameters": {"type": "object"}
+    "parameters": {"type": "object"},
+    "as_of_date": {"type": "string", "minLength": 10, "maxLength": 10}
   },
   "$defs": {
     "resolution": {

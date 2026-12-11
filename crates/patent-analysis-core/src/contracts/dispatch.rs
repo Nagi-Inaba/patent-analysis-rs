@@ -171,6 +171,7 @@ pub fn validate_spec(raw: &[u8]) -> Result<ValidatedSpec, AnalysisContractError>
     v2_contracts::validate(&strict)?;
     let id = strict["analysis_id"].as_str().unwrap();
     registry::supported(id)?;
+    crate::analyses::publication_lag::as_of(id, &strict, None)?;
     let (name, version) = id.split_once('.').unwrap();
     let schema = if id == "ranking.v1" {
         "analysis-spec.schema.json".to_owned()

@@ -9,7 +9,7 @@ use crate::{
     dataset,
     inputs::project_dataset,
     inventor::{models::ObservationDate, prepare, sidecars::string_array},
-    normalize::{RoleKind, family::date_key, year::extract_year},
+    normalize::{RoleKind, date, family::date_key, year::extract_year},
     population,
     unicode16::trim,
 };
@@ -30,6 +30,7 @@ fn role_counts(
     data: &dataset::Dataset,
     column: usize,
     family_date: bool,
+    automatic_date: Option<bool>,
     legacy_numeric: bool,
 ) -> Value {
     let mut missing = 0;
@@ -42,7 +43,15 @@ fn role_counts(
             missing += 1;
             continue;
         }
-        if family_date {
+        if let Some(require_day) = automatic_date {
+            invalid_date += usize::from(if require_day {
+                !matches!(date::auto(value), Some(date::AutoDate::Day(_)))
+            } else {
+                RoleKind::AutoYear
+                    .normalize(value)
+                    .is_ok_and(|years| years.is_empty())
+            });
+        } else if family_date {
             invalid_date += usize::from(date_key(value).is_none());
         } else if year {
             invalid_date += usize::from(extract_year(value).is_empty());
@@ -161,7 +170,7 @@ pub fn preflight(source: &OsStr, root: &OsStr, spec: &ValidatedSpec) -> Result<V
             if let Some(position) = column {
                 add_role(
                     &mut report,
-                    role_counts(role, &data, position, false, role == "measure"),
+                    role_counts(role, &data, position, false, None, role == "measure"),
                 );
             } else {
                 add_role(&mut report, json!({"role": role, "bound": false}));
@@ -187,7 +196,7 @@ pub fn preflight(source: &OsStr, root: &OsStr, spec: &ValidatedSpec) -> Result<V
     let spec = runtime.as_ref().unwrap_or(spec);
     let family_date = spec.family.as_ref().and_then(|family| family.date.as_ref());
     let mut columns = Vec::with_capacity(spec.roles.len());
-    for role in &spec.roles {
+    for (index, role) in spec.roles.iter().enumerate() {
         match catalog.resolve_roles(
             &data.header,
             std::slice::from_ref(role),
@@ -197,15 +206,17 @@ pub fn preflight(source: &OsStr, root: &OsStr, spec: &ValidatedSpec) -> Result<V
             Ok(mapping) => {
                 let column = mapping.0[0];
                 columns.push(column);
+                let family_date = family_date.is_some_and(|(_, name)| role == name);
+                let automatic_date = if family_date && spec.profiles.date {
+                    Some(true)
+                } else if matches!(spec.normalized_roles.get(index), Some(RoleKind::AutoYear)) {
+                    Some(false)
+                } else {
+                    None
+                };
                 add_role(
                     &mut report,
-                    role_counts(
-                        role,
-                        &data,
-                        column,
-                        family_date.is_some_and(|(_, name)| role == name),
-                        false,
-                    ),
+                    role_counts(role, &data, column, family_date, automatic_date, false),
                 );
             }
             Err(error) => {

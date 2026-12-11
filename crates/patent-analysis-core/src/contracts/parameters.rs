@@ -220,6 +220,28 @@ pub(crate) fn describe<'a>(
     params: &'a Value,
     runtime: bool,
 ) -> Result<Parameters<'a>, AnalysisContractError> {
+    if let Some(definition) = registry::portfolio(id) {
+        let roles = definition
+            .role_parameters()
+            .iter()
+            .filter(|key| params.get(**key).is_some())
+            .map(|key| role(params, key).ok_or(INVALID))
+            .collect::<Result<Vec<_>, _>>()?;
+        if roles
+            .iter()
+            .enumerate()
+            .any(|(index, role)| roles[..index].contains(role))
+            || !integers(params, &["top_n", "start_year", "end_year"])
+            || matches!((params["start_year"].as_i64(), params["end_year"].as_i64()),
+                (Some(start), Some(end)) if start > end)
+        {
+            return Err(INVALID);
+        }
+        let levels = role(params, "classification_role")
+            .map(|name| vec![(name, Level::Full)])
+            .unwrap_or_default();
+        return Ok(Parameters { roles, levels });
+    }
     if let Some(definition) = registry::advanced(id) {
         return advanced_parameters(id, params, definition);
     }

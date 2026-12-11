@@ -31,7 +31,7 @@
       "properties": {
         "profiles": {
           "type": "array",
-          "maxItems": 0
+          "maxItems": 3, "uniqueItems": true, "items": {"enum": ["applicant.extended.v1", "name.cjk-compact.v1", "date.auto.v1"]}
         }
       }
     },

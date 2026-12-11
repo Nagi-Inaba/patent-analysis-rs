@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:patent-analysis:portfolio-diversity-parameters:1.0.0",
+  "title": "portfolio-diversity.v1 parameters",
+  "type": "object",
+  "required": [
+    "analysis_contract_version",
+    "analysis_id",
+    "resolution",
+    "normalization",
+    "population",
+    "parameters"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "analysis_contract_version": {
+      "const": "2.0.0"
+    },
+    "analysis_id": {
+      "const": "portfolio-diversity.v1"
+    },
+    "resolution": {
+      "type": "object"
+    },
+    "normalization": {
+      "type": "object",
+      "required": [
+        "profiles"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "profiles": {
+          "type": "array",
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "applicant.extended.v1",
+              "name.cjk-compact.v1",
+              "date.auto.v1"
+            ]
+          }
+        }
+      }
+    },
+    "population": {
+      "type": "object"
+    },
+    "parameters": {
+      "$ref": "#/$defs/parameters"
+    }
+  },
+  "$defs": {
+    "parameters": {
+      "type": "object",
+      "required": [
+        "category_role"
+      ],
+      "additionalProperties": false,
+      "dependentRequired": {
+        "date_role": [
+          "start_year",
+          "end_year"
+        ],
+        "start_year": [
+          "date_role",
+          "end_year"
+        ],
+        "end_year": [
+          "date_role",
+          "start_year"
+        ]
+      },
+      "properties": {
+        "category_role": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "group_role": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "date_role": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "start_year": {
+          "type": "integer",
+          "minimum": 1800,
+          "maximum": 2199
+        },
+        "end_year": {
+          "type": "integer",
+          "minimum": 1800,
+          "maximum": 2199
+        }
+      }
+    }
+  }
+}

@@ -21,7 +21,7 @@
       "required": ["profiles"],
       "additionalProperties": false,
       "properties": {
-        "profiles": {"type": "array", "maxItems": 0}
+        "profiles": {"type": "array", "maxItems": 3, "uniqueItems": true, "items": {"enum": ["applicant.extended.v1", "name.cjk-compact.v1", "date.auto.v1"]}}
       }
     },
     "population": {"type": "object"},

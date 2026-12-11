@@ -260,7 +260,7 @@ pub(super) fn build(result: &Value, id: &str, mark: &str) -> R<Value> {
     if native {
         inventor::validate(id, &projection)?;
     }
-    let model = json!({"chart_model_contract_version":"1.0.0","chart_type":"advanced.svg","analysis_id":id,"mark":mark,"title":title,"analysis_result_sha256":hash(&canonical(result)),"projection":projection,"population":outer,"warnings":result["warnings"]});
+    let model = json!({"chart_model_contract_version":"1.0.0","chart_type":"advanced.svg","analysis_id":id,"mark":mark,"title":title,"analysis_result_sha256":hash(&canonical(result)),"projection":projection,"population":outer,"warnings":super::models::warnings(result)});
     require(valid("advanced-chart-model-v1.schema.json", &model))?;
     let mut stack = vec![&model];
     let mut count = 0;

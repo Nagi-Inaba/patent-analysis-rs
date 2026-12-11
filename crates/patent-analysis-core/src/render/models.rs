@@ -76,6 +76,27 @@ fn unique_labels(items: &[Value], check_other: bool) -> bool {
     })
 }
 
+pub(super) fn warnings(result: &Value) -> Vec<String> {
+    result["warnings"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|warning| {
+            if let Some(text) = warning.as_str() {
+                return Some(text.to_owned());
+            }
+            let years = warning["affected_years"]
+                .as_array()?
+                .iter()
+                .filter_map(Value::as_u64)
+                .map(|year| year.to_string())
+                .collect::<Vec<_>>()
+                .join(", ");
+            Some(format!("公開遅延の影響を受ける年: {years}"))
+        })
+        .collect()
+}
+
 fn model(result: &Value, title: &str, chart_type: &str, mark: &str) -> Value {
     json!({
         "chart_model_contract_version": "1.0.0",
@@ -84,7 +105,7 @@ fn model(result: &Value, title: &str, chart_type: &str, mark: &str) -> Value {
         "analysis_result_sha256": hash(&canonical(result)),
         "title": title,
         "population": result["population"],
-        "warnings": result["warnings"],
+        "warnings": warnings(result),
     })
 }
 

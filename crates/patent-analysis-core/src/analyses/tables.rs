@@ -63,6 +63,28 @@ fn tables(id: &str) -> &'static [(&'static str, &'static str)] {
             "points",
             "label total_count quadrant long.previous long.recent long.rate_percent long.state short.previous short.recent short.rate_percent short.state",
         )],
+        "rta.v1" => &[
+            (
+                "cells",
+                "applicant classification count applicant_share classification_share rta",
+            ),
+            (
+                "top_pairs",
+                "applicant classification count applicant_share classification_share rta",
+            ),
+        ],
+        "portfolio-diversity.v1" => &[(
+            "metrics",
+            "group total_count category_count hhi hhi_10000 shannon_entropy evenness gini cr4 start_count end_count cagr",
+        )],
+        "family-footprint.v1" => &[
+            (
+                "summary",
+                "family_count families_with_known_country multi_country_families multi_country_share missing_country_rows",
+            ),
+            ("size_distribution", "size family_count"),
+            ("matrix", "applicant country record_count family_count"),
+        ],
         "entry-exit.v1" => &[("points", "label count first_year last_year active_recent")],
         "citation.v1" => &[("points", "point_id label year citation_value")],
         "matrix-composition.v1" => &[("items", "label count share")],
@@ -476,6 +498,10 @@ pub fn format_table(
         } else {
             data
         };
+        if table == "summary" && id == "family-footprint.v1" {
+            write_row(data)?;
+            continue;
+        }
         for row in table_data[table].as_array().expect("validated table rows") {
             if table == "series" {
                 for (index, year) in data["x"]

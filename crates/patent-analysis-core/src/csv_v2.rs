@@ -7,9 +7,9 @@ use crate::InspectError::{self, Cells, Encoding, Format, Header, Rows};
 use crate::catalog::{Catalog, is_space};
 
 const READ_SIZE: usize = 8192;
-const MAX_COLUMNS: usize = 1_000;
-const MAX_ROWS: usize = 100_000;
-const MAX_CELLS: usize = 2_000_000;
+pub(crate) const MAX_COLUMNS: usize = 1_000;
+pub(crate) const MAX_ROWS: usize = 100_000;
+pub(crate) const MAX_CELLS: usize = 2_000_000;
 const MAX_FIELD: usize = 1_000_000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

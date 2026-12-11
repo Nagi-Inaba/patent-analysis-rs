@@ -2,6 +2,7 @@
 compile_error!("patent-analysis-rs supports Windows");
 
 pub mod access;
+mod atomic_output;
 pub mod catalog;
 mod csv_v1;
 pub mod csv_v2;
@@ -16,6 +17,7 @@ pub mod contracts;
 pub mod dataset;
 pub mod inputs;
 pub(crate) mod inventor;
+pub mod merge;
 mod normalize;
 mod population;
 pub mod render;

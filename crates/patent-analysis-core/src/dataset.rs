@@ -88,15 +88,19 @@ pub(crate) fn read_snapshot(
     catalog: Option<&Catalog>,
 ) -> Result<Dataset, InspectError> {
     let raw = access::read_verified_bytes(source, root, access::MAX_BYTES)?;
+    csv_snapshot(&raw, catalog)
+}
+
+fn csv_snapshot(raw: &[u8], catalog: Option<&Catalog>) -> Result<Dataset, InspectError> {
     let mut records = Records::default();
-    let metadata = csv_v2::scan_snapshot(&raw, catalog, &mut records)?;
+    let metadata = csv_v2::scan_snapshot(raw, catalog, &mut records)?;
     Ok(Dataset {
         header: metadata.header,
         rows: records.rows,
         byte_size: raw.len(),
         encoding: metadata.encoding,
         preamble: metadata.preamble.map(str::to_owned),
-        content_sha256: format!("{:x}", Sha256::digest(&raw)),
+        content_sha256: format!("{:x}", Sha256::digest(raw)),
     })
 }
 
@@ -124,7 +128,11 @@ pub(crate) fn read_v2_with_arrays(
         return read_snapshot(source, root, Some(&catalog));
     }
     let raw = access::read_verified_bytes(source, root, json_v2::MAX_BYTES)?;
-    let (header, rows) = json_v2::parse(&raw, native_arrays)?;
+    json_snapshot(&raw, native_arrays)
+}
+
+fn json_snapshot(raw: &[u8], native_arrays: &[String]) -> Result<Dataset, InspectError> {
+    let (header, rows) = json_v2::parse(raw, native_arrays)?;
     Ok(Dataset {
         header,
         rows,
@@ -135,8 +143,23 @@ pub(crate) fn read_v2_with_arrays(
             "utf-8"
         },
         preamble: None,
-        content_sha256: format!("{:x}", Sha256::digest(&raw)),
+        content_sha256: format!("{:x}", Sha256::digest(raw)),
     })
+}
+
+pub(crate) fn merge_input(
+    source: &OsStr,
+    root: &access::VerifiedDirectory,
+    remaining: u64,
+) -> Result<(std::path::PathBuf, Dataset), InspectError> {
+    if is_json(source) {
+        let (name, raw) = root.read_relative(source, remaining.min(json_v2::MAX_BYTES))?;
+        Ok((name, json_snapshot(&raw, &[])?))
+    } else {
+        let (name, raw) = root.read_relative(source, remaining)?;
+        let catalog = Catalog::load().ok_or(InspectError::Invalid)?;
+        Ok((name, csv_snapshot(&raw, Some(&catalog))?))
+    }
 }
 
 pub fn inspect_v2(

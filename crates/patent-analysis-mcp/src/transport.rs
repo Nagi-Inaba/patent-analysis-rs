@@ -159,6 +159,94 @@ mod tests {
     use super::*;
 
     #[test]
+    fn mcp_exposes_three_new_analyses_without_adding_tools_or_render_handles() {
+        let folder = std::env::temp_dir().join(format!("analysis-mcp-{}", std::process::id()));
+        let input = folder.join("input");
+        let output = folder.join("output");
+        std::fs::create_dir(&folder).unwrap();
+        struct Fixture(std::path::PathBuf);
+        impl Drop for Fixture {
+            fn drop(&mut self) {
+                std::fs::remove_dir_all(&self.0).unwrap();
+            }
+        }
+        let _fixture = Fixture(folder);
+        std::fs::create_dir(&input).unwrap();
+        std::fs::create_dir(&output).unwrap();
+        std::fs::write(
+            input.join("data.csv"),
+            b"Company,Code,Family,Country\nA,A01,f1,JP\nB,B02,f1,US\n",
+        )
+        .unwrap();
+        let roots = crate::roots::Roots::parse([
+            "--input-root".into(),
+            format!("data={}", input.display()).into(),
+            "--output-root".into(),
+            format!("svg={}", output.display()).into(),
+        ])
+        .unwrap();
+        let request = |id: u32, method: &str, params: Value| {
+            json!({"jsonrpc":"2.0","id":id,"method":method,"params":params}).to_string() + "\n"
+        };
+        let mut requests = request(
+            1,
+            "initialize",
+            json!({
+                "protocolVersion": LATEST_VERSION,"capabilities":{},"clientInfo":{"name":"test","version":"1"}
+            }),
+        );
+        requests.push_str(&request(2, "tools/list", json!({})));
+        let cases = [
+            (
+                "rta.v1",
+                json!({"applicant":"Company","classification":"Code"}),
+                json!({"applicant_role":"applicant","classification_role":"classification"}),
+                "cells",
+            ),
+            (
+                "portfolio-diversity.v1",
+                json!({"category":"Code"}),
+                json!({"category_role":"category"}),
+                "metrics",
+            ),
+            (
+                "family-footprint.v1",
+                json!({"applicant":"Company","family":"Family","country":"Country"}),
+                json!({"applicant_role":"applicant","family_role":"family","country_role":"country"}),
+                "matrix",
+            ),
+        ];
+        for (index, (id, bindings, parameters, _)) in cases.iter().enumerate() {
+            let spec = json!({
+                "analysis_contract_version":"2.0.0","analysis_id":id,"resolution":{"bindings":bindings},
+                "normalization":{"profiles":[]},"population":{"filters":[],"selection_sets":[],"family_mode":"records"},
+                "parameters":parameters
+            });
+            requests.push_str(&request(3 + index as u32, "tools/call", json!({
+                "name":"patent_analysis.analyze","arguments":{"input_root_id":"data","path":"data.csv","spec":spec}
+            })));
+        }
+        let mut responses = Vec::new();
+        serve(requests.as_bytes(), &mut responses, Tools::new(roots)).unwrap();
+        let decoded: Vec<Value> = String::from_utf8(responses)
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        assert_eq!(decoded.len(), 5);
+        assert_eq!(decoded[1]["result"]["tools"], crate::tools::descriptors());
+        assert_eq!(decoded[1]["result"]["tools"].as_array().unwrap().len(), 6);
+        for (response, (id, _, _, key)) in decoded[2..].iter().zip(cases) {
+            let response = &response["result"]["structuredContent"];
+            assert_eq!(response["ok"], true, "{response}");
+            let analysis = &response["content"];
+            assert_eq!(analysis["analysis_id"], id);
+            assert!(!analysis["data"][key].as_array().unwrap().is_empty());
+            assert!(analysis.get("render_handle").is_none());
+        }
+    }
+
+    #[test]
     fn oversized_frames_are_drained_to_the_next_newline() {
         let raw = [
             vec![b' '; contracts::MAX_STDIO_MESSAGE_BYTES + 1],

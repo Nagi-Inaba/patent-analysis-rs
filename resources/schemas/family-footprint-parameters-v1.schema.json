@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:patent-analysis:family-footprint-parameters:1.0.0",
+  "title": "family-footprint.v1 parameters",
+  "type": "object",
+  "required": [
+    "analysis_contract_version",
+    "analysis_id",
+    "resolution",
+    "normalization",
+    "population",
+    "parameters"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "analysis_contract_version": {
+      "const": "2.0.0"
+    },
+    "analysis_id": {
+      "const": "family-footprint.v1"
+    },
+    "resolution": {
+      "type": "object"
+    },
+    "normalization": {
+      "type": "object",
+      "required": [
+        "profiles"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "profiles": {
+          "type": "array",
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "applicant.extended.v1",
+              "name.cjk-compact.v1",
+              "date.auto.v1"
+            ]
+          }
+        }
+      }
+    },
+    "population": {
+      "type": "object",
+      "properties": {
+        "family_mode": {
+          "const": "records"
+        }
+      }
+    },
+    "parameters": {
+      "$ref": "#/$defs/parameters"
+    }
+  },
+  "$defs": {
+    "parameters": {
+      "type": "object",
+      "required": [
+        "family_role",
+        "applicant_role",
+        "country_role"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "family_role": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "applicant_role": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "country_role": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      }
+    }
+  }
+}

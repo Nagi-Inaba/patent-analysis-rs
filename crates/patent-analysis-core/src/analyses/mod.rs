@@ -18,7 +18,9 @@ mod matrix;
 mod matrix_composition;
 mod new_entrants;
 mod pair_counts;
+mod portfolio;
 mod preflight;
+pub(crate) mod publication_lag;
 mod ranking;
 mod runner;
 mod shared_involvement;
@@ -27,5 +29,5 @@ mod timeline;
 mod uniqueness;
 
 pub use preflight::preflight;
-pub use runner::{RunError, analyze};
+pub use runner::{RunError, analyze, analyze_with_as_of};
 pub use tables::{TableFormat, format_table};

@@ -1,5 +1,25 @@
 pub(super) fn embedded_schema(name: &str) -> Option<&'static str> {
     let schema = match name {
+        "rta-parameters-v1.schema.json" => {
+            include_str!("../../../../resources/schemas/rta-parameters-v1.schema.json")
+        }
+        "rta-result-v1.schema.json" => {
+            include_str!("../../../../resources/schemas/rta-result-v1.schema.json")
+        }
+        "portfolio-diversity-parameters-v1.schema.json" => {
+            include_str!(
+                "../../../../resources/schemas/portfolio-diversity-parameters-v1.schema.json"
+            )
+        }
+        "portfolio-diversity-result-v1.schema.json" => {
+            include_str!("../../../../resources/schemas/portfolio-diversity-result-v1.schema.json")
+        }
+        "family-footprint-parameters-v1.schema.json" => {
+            include_str!("../../../../resources/schemas/family-footprint-parameters-v1.schema.json")
+        }
+        "family-footprint-result-v1.schema.json" => {
+            include_str!("../../../../resources/schemas/family-footprint-result-v1.schema.json")
+        }
         "advanced-chart-model-v1.schema.json" => {
             include_str!("../../../../resources/schemas/advanced-chart-model-v1.schema.json")
         }

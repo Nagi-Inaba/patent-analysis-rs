@@ -19,6 +19,17 @@ pub enum RunError {
 }
 
 pub fn analyze(source: &OsStr, root: &OsStr, spec: &ValidatedSpec) -> Result<Value, RunError> {
+    analyze_with_as_of(source, root, spec, None)
+}
+
+pub fn analyze_with_as_of(
+    source: &OsStr,
+    root: &OsStr,
+    spec: &ValidatedSpec,
+    override_date: Option<&str>,
+) -> Result<Value, RunError> {
+    let as_of = super::publication_lag::as_of(spec.analysis_id(), spec.document(), override_date)
+        .map_err(RunError::Contract)?;
     let spec = match spec {
         ValidatedSpec::Legacy(spec) => return super::legacy_ranking::analyze(source, root, spec),
         ValidatedSpec::Native(spec) => {
@@ -35,13 +46,26 @@ pub fn analyze(source: &OsStr, root: &OsStr, spec: &ValidatedSpec) -> Result<Val
     let population = population::apply(rows, &spec.filters, spec.family.as_ref());
     let params = &spec.document["parameters"];
     let id = spec.document["analysis_id"].as_str().unwrap();
+    if let Some(definition) = contracts::registry::portfolio(id) {
+        let result = super::portfolio::analyze(definition, id, input_rows, population, spec)
+            .map_err(RunError::Contract)?;
+        return validate_result(id, &result).map_err(RunError::Contract);
+    }
     if let Some(definition) = contracts::registry::advanced(id) {
-        let result = super::advanced::analyze(id, definition, input_rows, population, spec)
+        let entry_exit = if id == "entry-exit.v1" && as_of.is_some() {
+            super::publication_lag::entry_exit_span(spec, &population)
+        } else {
+            None
+        };
+        let mut result = super::advanced::analyze(id, definition, input_rows, population, spec)
             .map_err(|_| RunError::Input(InspectError::Invalid))?;
+        if let Some(as_of) = as_of {
+            super::publication_lag::annotate(id, params, &mut result, as_of, entry_exit);
+        }
         return validate_result(id, &result).map_err(RunError::Contract);
     }
     let roles = &spec.roles;
-    let result = match id {
+    let mut result = match id {
         "composition.v1" => super::composition::analyze(input_rows, population, spec),
         "ranking.v2" => super::ranking::analyze(params, input_rows, population, roles),
         "matrix.v1" => super::matrix::analyze(params, input_rows, population, roles),
@@ -58,6 +82,9 @@ pub fn analyze(source: &OsStr, root: &OsStr, spec: &ValidatedSpec) -> Result<Val
             RunError::Contract(error)
         }
     })?;
+    if let Some(as_of) = as_of {
+        super::publication_lag::annotate(id, params, &mut result, as_of, None);
+    }
     validate_result(id, &result).map_err(RunError::Contract)
 }
 

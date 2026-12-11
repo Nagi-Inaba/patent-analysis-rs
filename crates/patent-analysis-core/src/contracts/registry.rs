@@ -29,11 +29,49 @@ pub(crate) fn advanced(id: &str) -> Option<Advanced> {
     Some(Advanced { roles, variant })
 }
 
+#[derive(Clone, Copy)]
+pub(crate) enum PortfolioAnalysis {
+    Rta,
+    Diversity,
+    Footprint,
+}
+
+impl PortfolioAnalysis {
+    pub fn role_parameters(self) -> &'static [&'static str] {
+        match self {
+            Self::Rta => &["applicant_role", "classification_role"],
+            Self::Diversity => &["category_role", "group_role", "date_role"],
+            Self::Footprint => &["family_role", "applicant_role", "country_role"],
+        }
+    }
+
+    pub fn variant(self) -> &'static str {
+        match self {
+            Self::Rta | Self::Footprint => "matrix",
+            Self::Diversity => "grouped-metrics",
+        }
+    }
+}
+
+pub(crate) fn portfolio(id: &str) -> Option<PortfolioAnalysis> {
+    match id {
+        "rta.v1" => Some(PortfolioAnalysis::Rta),
+        "portfolio-diversity.v1" => Some(PortfolioAnalysis::Diversity),
+        "family-footprint.v1" => Some(PortfolioAnalysis::Footprint),
+        _ => None,
+    }
+}
+
 pub fn supported(id: &str) -> Result<(), AnalysisContractError> {
     match id {
         COMPOSITION | "ranking.v1" | "ranking.v2" | "matrix.v1" | "timeline.v1" | "growth.v1"
         | "concentration.v1" | "lifecycle.v1" => Ok(()),
-        id if advanced(id).is_some() || crate::inventor::contract::variant(id).is_some() => Ok(()),
+        id if advanced(id).is_some()
+            || portfolio(id).is_some()
+            || crate::inventor::contract::variant(id).is_some() =>
+        {
+            Ok(())
+        }
 
         _ => Err(AnalysisContractError(
             "unknown analysis_id for analysis contract v2",

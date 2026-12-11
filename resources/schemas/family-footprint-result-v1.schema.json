@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:patent-analysis:family-footprint-result:1.0.0",
+  "title": "family-footprint.v1 result",
+  "type": "object",
+  "required": [
+    "family_count",
+    "families_with_known_country",
+    "multi_country_families",
+    "multi_country_share",
+    "missing_country_rows",
+    "size_distribution",
+    "matrix"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "family_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "families_with_known_country": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "multi_country_families": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "multi_country_share": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1
+    },
+    "missing_country_rows": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "size_distribution": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "size",
+          "family_count"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "size": {
+            "enum": [
+              "1",
+              "2",
+              "3-5",
+              "6-10",
+              "11+"
+            ]
+          },
+          "family_count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "maxItems": 5,
+      "minItems": 5
+    },
+    "matrix": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "applicant",
+          "country",
+          "record_count",
+          "family_count"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "applicant": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "country": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$"
+          },
+          "record_count": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "family_count": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      },
+      "maxItems": 2000
+    }
+  }
+}

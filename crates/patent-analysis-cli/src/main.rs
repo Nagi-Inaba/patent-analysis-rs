@@ -1,7 +1,7 @@
 use patent_analysis_core::{
     InspectError, access,
     analyses::{self, RunError, TableFormat},
-    canonical_v2, contracts, dataset, render,
+    canonical_v2, contracts, dataset, merge, render,
 };
 use std::ffi::{OsStr, OsString};
 use std::io::{self, Write};
@@ -18,11 +18,19 @@ const NEWLINE: &str = "\r\n";
 
 enum Command {
     Inspect(bool),
+    Merge {
+        sources: Vec<OsString>,
+        output: OsString,
+        key: Option<String>,
+        policy: merge::DedupePolicy,
+        overwrite: bool,
+    },
     Validate(Option<OsString>),
     Analyze {
         spec: OsString,
         format: Option<TableFormat>,
         context: bool,
+        as_of_date: Option<String>,
     },
     Contract,
     Capabilities,
@@ -41,11 +49,17 @@ fn parse(arguments: &[OsString]) -> Option<Arguments> {
     let subcommand = arguments.first()?.to_str()?;
     let mut iter = arguments.iter().skip(1);
     let mut source = None;
+    let mut sources = Vec::new();
+    let mut output = None;
+    let mut key: Option<String> = None;
+    let mut policy = None;
+    let mut overwrite = false;
     let mut spec = None;
     let mut dataset = None;
     let mut profile = false;
     let mut format = None;
     let mut context = false;
+    let mut as_of_date: Option<String> = None;
     let mut json = false;
     let mut positional = false;
     let mut check_runtime = false;
@@ -56,7 +70,9 @@ fn parse(arguments: &[OsString]) -> Option<Arguments> {
             continue;
         }
         if positional || argument == "-" || !argument.to_string_lossy().starts_with('-') {
-            if source.replace(argument.clone()).is_some() {
+            if subcommand == "merge" {
+                sources.push(argument.clone());
+            } else if source.replace(argument.clone()).is_some() {
                 return None;
             }
             continue;
@@ -75,7 +91,20 @@ fn parse(arguments: &[OsString]) -> Option<Arguments> {
         match (subcommand, name) {
             (_, "--json") if inline.is_none() => json = true,
             ("inspect", "--profile") if value()? == PROFILE => profile = true,
+            ("merge", "--output") if output.is_none() => output = Some(value()?),
+            ("merge", "--dedupe-key") if key.is_none() => key = Some(value()?.into_string().ok()?),
+            ("merge", "--dedupe-policy") if policy.is_none() => {
+                policy = Some(match value()?.to_str()? {
+                    "first" => merge::DedupePolicy::First,
+                    "last" => merge::DedupePolicy::Last,
+                    _ => return None,
+                });
+            }
+            ("merge", "--overwrite") if inline.is_none() => overwrite = true,
             ("analyze", "--spec") => spec = Some(value()?),
+            ("analyze", "--as-of-date") if as_of_date.is_none() => {
+                as_of_date = Some(value()?.into_string().ok()?);
+            }
             ("analyze", "--include-context") if inline.is_none() => context = true,
             ("analyze", "--format") => {
                 format = Some(match value()?.to_str()? {
@@ -92,12 +121,20 @@ fn parse(arguments: &[OsString]) -> Option<Arguments> {
     }
     let command = match subcommand {
         "inspect" => Command::Inspect(profile),
+        "merge" if sources.len() >= 2 && (policy.is_none() || key.is_some()) => Command::Merge {
+            sources,
+            output: output?,
+            key,
+            policy: policy.unwrap_or(merge::DedupePolicy::First),
+            overwrite,
+        },
         "validate-spec" => Command::Validate(dataset),
         "analyze" if !(json && format.is_some() || context && format.is_none()) => {
             Command::Analyze {
                 spec: spec?,
                 format,
                 context,
+                as_of_date,
             }
         }
         "contract" => Command::Contract,
@@ -110,7 +147,10 @@ fn parse(arguments: &[OsString]) -> Option<Arguments> {
     if source.is_none()
         != matches!(
             command,
-            Command::Contract | Command::Capabilities | Command::CheckRuntime(_)
+            Command::Contract
+                | Command::Capabilities
+                | Command::CheckRuntime(_)
+                | Command::Merge { .. }
         )
     {
         return None;
@@ -439,6 +479,13 @@ options:
 }
 
 fn run(arguments: &[OsString]) -> u8 {
+    if arguments.first().is_some_and(|arg| arg == "merge")
+        && arguments
+            .get(1)
+            .is_some_and(|arg| arg == "--help" || arg == "-h")
+    {
+        return u8::from(print_line("Usage: patent-analysis merge <input> <input> [...] --output <out.csv> [--dedupe-key <column> [--dedupe-policy first|last]] [--overwrite] [--json]").is_err());
+    }
     if arguments.first().is_some_and(|arg| arg == "render") {
         return run_render(&arguments[1..]);
     }
@@ -557,6 +604,39 @@ fn run(arguments: &[OsString]) -> u8 {
                 }
             }
         }
+        Command::Merge {
+            sources,
+            output,
+            key,
+            policy,
+            overwrite,
+        } => {
+            let Some(root) = root else {
+                return analysis_input_error(args.json, INPUT_MESSAGE);
+            };
+            match merge::merge(&sources, root, &output, key.as_deref(), policy, overwrite) {
+                Ok(receipt) if args.json => write_json(&receipt),
+                Ok(receipt) => print_line(&format!(
+                    "Merge complete: {} rows",
+                    receipt["output"]["row_count"]
+                )),
+                Err(merge::MergeError::Input(_)) => {
+                    return analysis_input_error(args.json, INPUT_MESSAGE);
+                }
+                Err(merge::MergeError::OutputPath) => {
+                    return analysis_input_error(args.json, "Merge output path is not permitted");
+                }
+                Err(merge::MergeError::Conflict) => {
+                    return analysis_failure(
+                        args.json,
+                        "1.0.0",
+                        "output.conflict",
+                        "Merge output could not be published",
+                        6,
+                    );
+                }
+            }
+        }
         Command::Validate(dataset) => {
             let Ok(raw) = read_spec(source, root) else {
                 return analysis_input_error(args.json, SPEC_INPUT);
@@ -592,6 +672,7 @@ fn run(arguments: &[OsString]) -> u8 {
             spec,
             format,
             context,
+            as_of_date,
         } => {
             let Some(root) = root.filter(|root| access::validate_allowed_root(root).is_ok()) else {
                 return analysis_input_error(args.json, SPEC_INPUT);
@@ -603,10 +684,11 @@ fn run(arguments: &[OsString]) -> u8 {
                 Ok(value) => value,
                 Err(err) => return spec_error(args.json, err.0),
             };
-            let output = match analyses::analyze(source, root, &spec) {
-                Ok(payload) => payload,
-                Err(error) => return run_error(args.json, error),
-            };
+            let output =
+                match analyses::analyze_with_as_of(source, root, &spec, as_of_date.as_deref()) {
+                    Ok(payload) => payload,
+                    Err(error) => return run_error(args.json, error),
+                };
             if let Some(format) = format {
                 match analyses::format_table(output, &raw, format, context) {
                     Ok(table) => io::stdout().lock().write_all(table.as_bytes()),

@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:patent-analysis:rta-result:1.0.0",
+  "title": "rta.v1 result",
+  "type": "object",
+  "required": [
+    "total_contributions",
+    "cells",
+    "top_pairs"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "total_contributions": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1000000
+    },
+    "cells": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/cell"
+      },
+      "maxItems": 2000
+    },
+    "top_pairs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/cell"
+      },
+      "maxItems": 100
+    }
+  },
+  "$defs": {
+    "cell": {
+      "type": "object",
+      "required": [
+        "applicant",
+        "classification",
+        "count",
+        "applicant_share",
+        "classification_share",
+        "rta"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "applicant": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "classification": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "applicant_share": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "classification_share": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "rta": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,154 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:patent-analysis:portfolio-diversity-result:1.0.0",
+  "title": "portfolio-diversity.v1 result",
+  "type": "object",
+  "required": [
+    "period",
+    "metrics"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "period": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "start_year",
+            "end_year"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "start_year": {
+              "type": "integer",
+              "minimum": 1800,
+              "maximum": 2199
+            },
+            "end_year": {
+              "type": "integer",
+              "minimum": 1800,
+              "maximum": 2199
+            }
+          }
+        }
+      ]
+    },
+    "metrics": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/metrics"
+      },
+      "maxItems": 2000,
+      "minItems": 1
+    }
+  },
+  "$defs": {
+    "metrics": {
+      "type": "object",
+      "required": [
+        "group",
+        "total_count",
+        "category_count",
+        "hhi",
+        "hhi_10000",
+        "shannon_entropy",
+        "evenness",
+        "gini",
+        "cr4",
+        "start_count",
+        "end_count",
+        "cagr"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "group": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "total_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "category_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "hhi": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "hhi_10000": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "shannon_entropy": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "evenness": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "gini": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "cr4": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "start_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "end_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "cagr": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": -1
+        }
+      }
+    }
+  }
+}

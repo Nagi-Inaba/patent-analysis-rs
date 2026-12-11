@@ -382,6 +382,38 @@ impl VerifiedDirectory {
         verify_local_directory(&self.path, &self.handle)
     }
 
+    pub(crate) fn read_relative(
+        &self,
+        source: &OsStr,
+        limit: u64,
+    ) -> Result<(PathBuf, Vec<u8>), InspectError> {
+        self.verify()?;
+        let (file, size) = open_verified(source, self.path.as_os_str(), limit)?;
+        let resolved = final_path(&file)?;
+        self.verify()?;
+        require_inside(&self.path, &resolved)?;
+        let relative = resolved
+            .components()
+            .skip(self.path.components().count())
+            .collect();
+        Ok((relative, read_bounded(file, size, limit)?))
+    }
+
+    pub(crate) fn output_parent(&self, output: &OsStr) -> Result<(Self, OsString), InspectError> {
+        validate_path(output)?;
+        self.verify()?;
+        let target: PathBuf = std::path::absolute(self.path.join(output))
+            .map_err(|_| Access)?
+            .components()
+            .collect();
+        require_inside(&self.path, &target)?;
+        let filename = target.file_name().ok_or(Access)?.to_owned();
+        let parent = Self::open(target.parent().ok_or(Access)?.as_os_str())?;
+        require_inside(&self.path, parent.path())?;
+        self.verify()?;
+        Ok((parent, filename))
+    }
+
     pub fn open_file(&self, relative: &Path) -> Result<(PathBuf, File), InspectError> {
         self.verify()?;
         let (file, _) = open_verified(relative.as_os_str(), self.path.as_os_str(), u64::MAX)?;

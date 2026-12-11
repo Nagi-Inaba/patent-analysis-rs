@@ -1,12 +1,12 @@
 # patent-analysis-rs
 
-ローカル特許データ（CSV / JSON）を対象に、決定論的なデータ検査・29種類の定量分析・28種類のSVGグラフ描画・ローカルstdio MCPサーバーを提供する Windows x64 向け Rust ツール群です。
+ローカル特許データ（CSV / JSON）を対象に、決定論的なデータ検査・結合・32種類の定量分析・28種類のSVGグラフ描画・ローカルstdio MCPサーバーを提供する Windows x64 向け Rust ツール群です。
 
 Python ランタイムなしで単独実行できます（SVG描画および描画ランタイム診断には Node.js `24.22.1` を使用します）。
 
 ## 提供バイナリ
 
-- `patent-analysis`: データ検査、Spec・データセット事前検証、29種類の分析、CSV/テキスト表出力、28マークのSVG描画を行う CLI
+- `patent-analysis`: データ検査、データ結合、Spec・データセット事前検証、32種類の分析、CSV/テキスト表出力、28マークのSVG描画を行う CLI
 - `patent-analysis-mcp`: 許可ルート境界付きで 6 ツールを提供するローカル stdio MCP サーバー
 
 ## Python版からの高速化・省メモリ効果
@@ -58,7 +58,17 @@ patent-analysis analyze input.csv --spec spec.json --json
 patent-analysis analyze input.csv --spec spec.json --format csv --include-context
 ```
 
-## 対応する分析（29種）と SVG 描画マーク（28種）
+## データ結合
+
+```powershell
+patent-analysis merge part-1.csv part-2.json --output merged.csv --dedupe-key PublicationNumber --json
+```
+
+最初のヘッダーに後続の新規列を出現順で追加します。足りないセルは空欄にし、UTF-8のCSVを出力します。出力先のディレクトリは許可ルート配下に作成しておきます。入力全体は最大300 MiB、10万行、200万セルです。
+
+重複キーを指定すると、空欄以外の値が完全一致する行のうち最初の行を残します。`--dedupe-policy last` では最後の行を元の出現順で残します。列が存在しない入力や空欄のキーは重複判定から外れます。既存ファイルがある場合は終了コード6を返し、`--overwrite` 指定時のみ置換します。`--json` のレシートには入力ごとのルート相対パス、行数、SHA-256、重複除外件数と出力行数・SHA-256が含まれます。
+
+## 対応する分析（32種）と SVG 描画マーク（28種）
 
 全カタログと各パラメータ・結果スキーマは `patent-analysis capabilities --json` および `patent-analysis schema <name>` で取得できます。
 
@@ -67,6 +77,22 @@ patent-analysis analyze input.csv --spec spec.json --format csv --include-contex
 - **発明者分析（10種）**: `inventor-network.v1`, `inventor-ego-network.v1`, `inventor-technology.v1`, `inventor-activity.v1`, `inventor-cluster-flow.v1`, `inventor-similarity.v1`, `inventor-impact.v1`, `inventor-mobility.v1`, `inventor-mobility-flow.v1`, `inventor-mobility-evidence.v1`
 
 発明者分析では、Spec に観測IDおよび発明者IDまたは発明者名の列を明示します。CSV では発明者ID配列をセル内のJSON文字列配列として、JSON v2 では `id_array_format: "native"` で生のJSON配列として指定できます。補助証拠は許可ルートからの相対パスで、JSON Sidecar バンドルまたは9つのCSVテーブルとして渡せます。
+
+### ポートフォリオ分析
+
+- `rta.v1` は `applicant_role` と `classification_role` で出願人と技術分類を指定します。複数値の組はそれぞれ1件と数えます。分母が0のセルのRTAは `null` です。RTAが1を超える組を特化上位として返します。上位件数は `top_n` で指定できます。
+- `portfolio-diversity.v1` は `category_role` の構成に対するHHI、シャノンエントロピー（自然対数）、均等度、ジニ係数、CR4を計算します。`group_role` があればグループ別も返します。`date_role`、`start_year`、`end_year` の3項目を指定すると、両端年の対象行数からCAGRを計算します。開始年の件数が0か、開始年と終了年が同じ場合は `null` です。
+- `family-footprint.v1` は `family_role`、`applicant_role`、`country_role` を使い、ファミリー内の行数、出願人×国・地域コードの行数とファミリー数を集計します。複数国比率の分母は有効な2文字の国・地域コードを1件以上持つファミリーです。母集団は `family_mode: "records"` を指定します。
+
+### 正規化と公開遅延
+
+カタログで対応と表示される分析では、Specの `normalization.profiles` に以下のIDを指定できます。未指定のプロファイルは適用されません。
+
+- `applicant.extended.v1` は出願人の接頭・接尾の法人格に公的法人と各国の表記を追加します。
+- `name.cjk-compact.v1` は氏名にNFKCを適用し、漢字・かな・ハングルなどの文字同士に挟まれた空白を除去します。
+- `date.auto.v1` は4桁年、8桁日付、ハイフン・スラッシュ区切りの日付、1900年方式のシリアル値（20,000〜60,000）を解釈します。年次集計では年を使い、日単位のファミリー代表選択には日まで解釈できる値を使います。
+
+年次推移、成長率、成長象限、ライフサイクル、参入・退出では `analyze --as-of-date YYYY-MM-DD` またはSpecの `as_of_date` を指定できます。指定日から直近18か月と対象期間が重なる年を `warnings` の `publication_lag_window` に記録します。集計値は変わりません。
 
 ## SVG 描画
 
@@ -111,7 +137,7 @@ patent-analysis-mcp --input-root 'data=<input-root-dir>' --output-root 'svg=<svg
 - `3`: データ読込・分析・描画の実行エラー
 - `4`: 許可ルート外アクセス、シンボリックリンク／ジャンクション／`SUBST` 拒否
 - `5`: Node.js ランタイム不在または非対応バージョン
-- `6`: 出力先 SVG ファイルの衝突（内容不一致）
+- `6`: SVGの内容不一致、またはCSV結合結果の公開時の出力衝突
 
 ## テスト
 
