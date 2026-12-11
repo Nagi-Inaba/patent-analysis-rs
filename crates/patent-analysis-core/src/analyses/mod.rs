@@ -29,5 +29,5 @@ mod timeline;
 mod uniqueness;
 
 pub use preflight::preflight;
-pub use runner::{RunError, analyze, analyze_with_as_of};
+pub use runner::{Lineage, RunError, analyze, analyze_recorded, analyze_with_as_of};
 pub use tables::{TableFormat, format_table};

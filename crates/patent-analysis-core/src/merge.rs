@@ -14,7 +14,7 @@ use windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_REPARSE_POINT;
 use crate::{
     InspectError,
     access::{MAX_BYTES, VerifiedDirectory},
-    atomic_output::Temporary,
+    atomic_output::{Temporary, valid_filename},
     csv_v2, dataset,
 };
 
@@ -37,9 +37,6 @@ struct Rows {
     layouts: Vec<Vec<usize>>,
     rows: Vec<Option<(usize, Vec<String>)>>,
     keys: HashMap<String, usize>,
-    input_rows: usize,
-    input_cells: usize,
-    input_bytes: usize,
     duplicated: usize,
 }
 
@@ -49,15 +46,6 @@ impl Rows {
         data: dataset::Dataset,
         dedupe: Option<(&str, DedupePolicy)>,
     ) -> Result<(), MergeError> {
-        self.input_bytes += data.byte_size;
-        self.input_rows += data.rows.len();
-        self.input_cells += (data.rows.len() + 1) * data.header.len();
-        if self.input_bytes as u64 > MAX_BYTES
-            || self.input_rows > csv_v2::MAX_ROWS
-            || self.input_cells > csv_v2::MAX_CELLS
-        {
-            return Err(MergeError::Input(InspectError::Cells));
-        }
         let key = dedupe.and_then(|(name, policy)| {
             data.header
                 .iter()
@@ -144,24 +132,6 @@ impl<W: Write> Csv<W> {
     }
 }
 
-fn valid_filename(name: &str) -> bool {
-    let stem = name.split('.').next().unwrap_or_default().trim_end();
-    let device = stem.to_ascii_uppercase();
-    let numbered = device
-        .strip_prefix("COM")
-        .or_else(|| device.strip_prefix("LPT"));
-    !(matches!(
-        device.as_str(),
-        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
-    ) || numbered.is_some_and(|suffix| {
-        matches!(
-            suffix,
-            "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
-        )
-    }) || name.contains(['<', '>', '"', ':', '|', '?', '*'])
-        || name.chars().any(char::is_control))
-}
-
 fn check_target(target: &Path, overwrite: bool) -> Result<(), MergeError> {
     match fs::symlink_metadata(target) {
         Ok(info)
@@ -212,24 +182,13 @@ pub fn merge(
         layouts: Vec::new(),
         rows: Vec::new(),
         keys: HashMap::new(),
-        input_rows: 0,
-        input_cells: 0,
-        input_bytes: 0,
         duplicated: 0,
     };
+    let mut limit = dataset::SnapshotLimit::default();
     for source in sources {
-        if !dataset::is_json(source)
-            && !Path::new(source)
-                .extension()
-                .is_some_and(|ext| ext.eq_ignore_ascii_case("csv"))
-        {
-            return Err(MergeError::Input(InspectError::Format));
-        }
-        let (relative, data) =
-            dataset::merge_input(source, &root, MAX_BYTES - rows.input_bytes as u64)
-                .map_err(MergeError::Input)?;
+        let (relative, data) = limit.read(source, &root).map_err(MergeError::Input)?;
         inputs.push(json!({
-            "path": relative.to_str().ok_or(MergeError::Input(InspectError::Access))?.replace('\\', "/"),
+            "path": dataset::relative_name(&relative).map_err(MergeError::Input)?,
             "sha256": data.content_sha256,
             "row_count": data.rows.len(),
         }));

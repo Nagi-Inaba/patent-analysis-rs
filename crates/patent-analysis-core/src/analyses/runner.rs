@@ -1,6 +1,6 @@
 use std::ffi::OsStr;
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::{
     InspectError, canonical_v2,
@@ -28,11 +28,49 @@ pub fn analyze_with_as_of(
     spec: &ValidatedSpec,
     override_date: Option<&str>,
 ) -> Result<Value, RunError> {
+    run(source, root, spec, override_date, None)
+}
+
+#[derive(Default)]
+pub struct Lineage {
+    pub column_bindings: Value,
+    pub year_range: Option<(i64, i64)>,
+}
+
+pub fn analyze_recorded(
+    source: &OsStr,
+    root: &OsStr,
+    spec: &ValidatedSpec,
+    override_date: Option<&str>,
+) -> Result<(Value, Lineage), RunError> {
+    let mut lineage = Lineage::default();
+    let result = run(source, root, spec, override_date, Some(&mut lineage))?;
+    Ok((result, lineage))
+}
+
+fn run(
+    source: &OsStr,
+    root: &OsStr,
+    spec: &ValidatedSpec,
+    override_date: Option<&str>,
+    mut lineage: Option<&mut Lineage>,
+) -> Result<Value, RunError> {
     let as_of = super::publication_lag::as_of(spec.analysis_id(), spec.document(), override_date)
         .map_err(RunError::Contract)?;
     let spec = match spec {
-        ValidatedSpec::Legacy(spec) => return super::legacy_ranking::analyze(source, root, spec),
+        ValidatedSpec::Legacy(spec) => {
+            if let Some(lineage) = lineage {
+                lineage.column_bindings = json!({"dimension": spec.document["dimension"]});
+                if spec.document["measure"]["mode"] != "count" {
+                    lineage.column_bindings["measure"] = spec.document["measure"]["column"].clone();
+                }
+            }
+            return super::legacy_ranking::analyze(source, root, spec);
+        }
         ValidatedSpec::Native(spec) => {
+            if let Some(lineage) = lineage {
+                lineage.column_bindings = spec["resolution"]["bindings"].clone();
+            }
             let result =
                 crate::inventor::run::analyze(source, root, spec).map_err(RunError::Input)?;
             return validate_result(spec["analysis_id"].as_str().unwrap(), &result)
@@ -42,7 +80,13 @@ pub fn analyze_with_as_of(
     };
     let runtime = contracts::runtime_spec(spec).map_err(RunError::Contract)?;
     let spec = runtime.as_ref().unwrap_or(spec);
-    let (input_rows, rows) = inputs::read_rows(source, root, spec).map_err(RunError::Input)?;
+    let (input_rows, rows) = inputs::load_rows(
+        source,
+        root,
+        spec,
+        lineage.as_mut().map(|lineage| &mut lineage.column_bindings),
+    )
+    .map_err(RunError::Input)?;
     let population = population::apply(rows, &spec.filters, spec.family.as_ref());
     let params = &spec.document["parameters"];
     let id = spec.document["analysis_id"].as_str().unwrap();
@@ -52,11 +96,14 @@ pub fn analyze_with_as_of(
         return validate_result(id, &result).map_err(RunError::Contract);
     }
     if let Some(definition) = contracts::registry::advanced(id) {
-        let entry_exit = if id == "entry-exit.v1" && as_of.is_some() {
+        let entry_exit = if id == "entry-exit.v1" && (as_of.is_some() || lineage.is_some()) {
             super::publication_lag::entry_exit_span(spec, &population)
         } else {
             None
         };
+        if let Some(lineage) = lineage {
+            lineage.year_range = entry_exit;
+        }
         let mut result = super::advanced::analyze(id, definition, input_rows, population, spec)
             .map_err(|_| RunError::Input(InspectError::Invalid))?;
         if let Some(as_of) = as_of {

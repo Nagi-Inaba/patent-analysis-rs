@@ -1,11 +1,16 @@
+mod manifests;
+mod report_commands;
+
 use patent_analysis_core::{
     InspectError, access,
     analyses::{self, RunError, TableFormat},
-    canonical_v2, contracts, dataset, merge, render,
+    canonical_v2, contracts, dataset, merge, provenance, render,
 };
+use std::borrow::Cow;
 use std::ffi::{OsStr, OsString};
 use std::io::{self, Write};
 
+use manifests::Printed;
 use serde_json::{Value, json};
 
 const ALLOWED_ROOT: &str = "PATENT_ANALYSIS_ALLOWED_ROOT";
@@ -42,6 +47,7 @@ enum Command {
 struct Arguments {
     command: Command,
     source: Option<OsString>,
+    manifest: Option<OsString>,
     json: bool,
 }
 
@@ -50,6 +56,7 @@ fn parse(arguments: &[OsString]) -> Option<Arguments> {
     let mut iter = arguments.iter().skip(1);
     let mut source = None;
     let mut sources = Vec::new();
+    let mut manifest = None;
     let mut output = None;
     let mut key: Option<String> = None;
     let mut policy = None;
@@ -90,6 +97,9 @@ fn parse(arguments: &[OsString]) -> Option<Arguments> {
         };
         match (subcommand, name) {
             (_, "--json") if inline.is_none() => json = true,
+            ("inspect" | "analyze" | "merge", "--manifest") if manifest.is_none() => {
+                manifest = Some(value()?)
+            }
             ("inspect", "--profile") if value()? == PROFILE => profile = true,
             ("merge", "--output") if output.is_none() => output = Some(value()?),
             ("merge", "--dedupe-key") if key.is_none() => key = Some(value()?.into_string().ok()?),
@@ -158,6 +168,7 @@ fn parse(arguments: &[OsString]) -> Option<Arguments> {
     Some(Arguments {
         command,
         source,
+        manifest,
         json,
     })
 }
@@ -284,30 +295,57 @@ fn run_error(as_json: bool, error: RunError) -> u8 {
     }
 }
 
+enum InspectionError {
+    Input,
+    Manifest(provenance::ManifestError),
+}
+
 fn inspect(
     source: &OsStr,
     root: &OsStr,
     json: bool,
     v2: bool,
-) -> Result<io::Result<()>, InspectError> {
-    let (manifest, resolution) = if v2 {
-        dataset::inspect_v2(source, root, json)?
+    record: Option<&provenance::Manifest>,
+) -> Result<io::Result<()>, InspectionError> {
+    let fingerprint = record
+        .map(|target| target.fingerprint(source))
+        .transpose()
+        .map_err(|_| InspectionError::Input)?;
+    let (dataset, resolution) = if v2 {
+        dataset::inspect_v2(source, root, json || record.is_some())
     } else {
-        (dataset::read_v1(source, root)?.manifest(false), None)
-    };
-    Ok(if json {
+        dataset::read_v1(source, root).map(|dataset| (dataset.manifest(false), None))
+    }
+    .map_err(|_| InspectionError::Input)?;
+    let rows = dataset["row_count"].clone();
+    let printed = if json {
         let mut payload = json!({"analysis_contract_version": if v2 { "2.0.0" } else { "1.0.0" },
-            "ok": true, "dataset": manifest});
-        if let Some(resolution) = resolution {
-            payload["resolution"] = resolution;
+            "ok": true, "dataset": dataset});
+        if let Some(resolution) = &resolution {
+            payload["resolution"] = resolution.clone();
         }
-        write_json(&payload)
+        Printed::Json(Cow::Owned(payload))
     } else {
-        print_line(&format!(
+        Printed::Line(format!(
             "Dataset: {} rows, {} columns",
-            manifest["row_count"], manifest["column_count"]
+            rows, dataset["column_count"]
         ))
-    })
+    };
+    let output = printed.print();
+    if output.is_ok()
+        && let (Some(target), Some(fingerprint)) = (record, &fingerprint)
+        && let Err(error) = manifests::inspect(
+            target,
+            fingerprint,
+            &rows,
+            resolution.as_ref().unwrap_or(&Value::Null),
+            v2,
+            &printed,
+        )
+    {
+        return Err(InspectionError::Manifest(error));
+    }
+    Ok(output)
 }
 
 fn read_spec(source: &OsStr, root: Option<&OsStr>) -> Result<Vec<u8>, InspectError> {
@@ -348,12 +386,21 @@ struct RenderArguments {
     mark: Option<OsString>,
     palette: Option<OsString>,
     value_labels: Option<OsString>,
+    manifest: Option<OsString>,
     json: bool,
 }
 
 fn render_error(error: render::RenderError) -> u8 {
     let _ = write_json(&error.payload());
     error.exit()
+}
+
+fn render_manifest_failure(error: provenance::ManifestError) -> u8 {
+    render_error(match error {
+        provenance::ManifestError::Access => render::RenderError::Input,
+        provenance::ManifestError::Conflict => render::RenderError::Conflict,
+        provenance::ManifestError::Contract => render::RenderError::Invalid,
+    })
 }
 
 fn run_render(arguments: &[OsString]) -> u8 {
@@ -372,7 +419,7 @@ fn run_render(arguments: &[OsString]) -> u8 {
                               [--mark {marks}]
                               [--value-labels {hidden,shown}]
                               [--palette {standard,colorblind,monochrome,high-contrast}]
-                              --json
+                              [--manifest MANIFEST] --json
 
 options:
   -h, --help            show this help message and exit
@@ -386,6 +433,7 @@ options:
                         hidden)
   --palette {standard,colorblind,monochrome,high-contrast}
                         Colour palette for every mark (default: standard)
+  --manifest MANIFEST
   --json"#;
         let mut output = io::BufWriter::new(io::stdout().lock());
         return u8::from(
@@ -422,6 +470,7 @@ options:
             "--analysis" => args.analysis = Some(value),
             "--overlay" => args.overlay = Some(value),
             "--output" => args.output = Some(value),
+            "--manifest" if args.manifest.is_none() => args.manifest = Some(value),
             "--node" => args.node = Some(value),
             "--mark" if value.to_str().is_some_and(render::is_mark) => args.mark = Some(value),
             "--palette"
@@ -446,14 +495,22 @@ options:
         return render_error(RenderError::Usage);
     }
     let root = std::env::var_os(ALLOWED_ROOT);
+    let manifest = match manifests::prepare(root.as_deref(), args.manifest.as_deref()) {
+        Ok(manifest) => manifest,
+        Err(error) => return render_manifest_failure(error),
+    };
     let read = |source: &OsStr, limit: u64| {
-        if source == "-" {
+        if let Some(manifest) = &manifest {
+            return manifest.read(source, limit);
+        }
+        let raw = if source == "-" {
             access::read_bounded_stdin(limit)
         } else {
             access::read_verified_bytes(source, root.as_deref().ok_or(InspectError::Access)?, limit)
-        }
+        }?;
+        Ok((None, raw))
     };
-    let Ok(raw) = read(source, render::MAX_ANALYSIS_BYTES) else {
+    let Ok((analysis_path, raw)) = read(source, render::MAX_ANALYSIS_BYTES) else {
         return render_error(RenderError::Input);
     };
     let Ok(overlay) = overlay
@@ -464,7 +521,7 @@ options:
     };
     match render::render(
         &raw,
-        overlay.as_deref(),
+        overlay.as_ref().map(|(_, raw)| raw.as_slice()),
         render::Options {
             output,
             node: args.node.as_deref(),
@@ -473,18 +530,43 @@ options:
             value_labels: args.value_labels.as_deref().and_then(OsStr::to_str),
         },
     ) {
-        Ok(receipt) => u8::from(write_json(&receipt).is_err()),
+        Ok(receipt) => {
+            if write_json(&receipt).is_err() {
+                return 1;
+            }
+            if let Some(target) = &manifest {
+                let mut inputs = vec![provenance::evidence(analysis_path, &raw, &Value::Null)];
+                if let Some((path, raw)) = overlay {
+                    inputs.push(provenance::evidence(path, &raw, &Value::Null));
+                }
+                if let Err(error) = manifests::render(
+                    target,
+                    &receipt,
+                    inputs,
+                    args.palette.as_deref().and_then(OsStr::to_str),
+                    args.value_labels.as_deref().and_then(OsStr::to_str),
+                ) {
+                    return manifests::fail(false, error);
+                }
+            }
+            0
+        }
         Err(error) => render_error(error),
     }
 }
 
 fn run(arguments: &[OsString]) -> u8 {
+    match arguments.first().and_then(|arg| arg.to_str()) {
+        Some("verify-report") => return report_commands::verify(&arguments[1..]),
+        Some("diff") => return report_commands::diff(&arguments[1..]),
+        _ => {}
+    }
     if arguments.first().is_some_and(|arg| arg == "merge")
         && arguments
             .get(1)
             .is_some_and(|arg| arg == "--help" || arg == "-h")
     {
-        return u8::from(print_line("Usage: patent-analysis merge <input> <input> [...] --output <out.csv> [--dedupe-key <column> [--dedupe-policy first|last]] [--overwrite] [--json]").is_err());
+        return u8::from(print_line("Usage: patent-analysis merge <input> <input> [...] --output <out.csv> [--dedupe-key <column> [--dedupe-policy first|last]] [--overwrite] [--manifest <out.json>] [--json]").is_err());
     }
     if arguments.first().is_some_and(|arg| arg == "render") {
         return run_render(&arguments[1..]);
@@ -509,7 +591,7 @@ fn run(arguments: &[OsString]) -> u8 {
                 )
             })
     {
-        return u8::from(print_line("Usage: patent-analysis <contract | capabilities | validate-plan | validate-spec | schema | inspect | analyze> [options]").is_err());
+        return u8::from(print_line("Usage: patent-analysis <contract | capabilities | validate-plan | validate-spec | schema | inspect | analyze | merge | render | verify-report | diff> [options]").is_err());
     }
     let Some(args) = parse(arguments) else {
         let _ = if requested_json {
@@ -524,6 +606,10 @@ fn run(arguments: &[OsString]) -> u8 {
     let root = std::env::var_os(ALLOWED_ROOT);
     let root = root.as_deref();
     let source = args.source.as_deref().unwrap_or_else(|| OsStr::new(""));
+    let manifest = match manifests::prepare(root, args.manifest.as_deref()) {
+        Ok(manifest) => manifest,
+        Err(error) => return manifests::fail(args.json, error),
+    };
     let result = match args.command {
         Command::Contract => print_entries(
             &contracts::describe_contract(),
@@ -589,11 +675,12 @@ fn run(arguments: &[OsString]) -> u8 {
         Command::Inspect(profile) => {
             let v2 = profile || dataset::is_json(source);
             match root
-                .ok_or(InspectError::Access)
-                .and_then(|root| inspect(source, root, args.json, v2))
+                .ok_or(InspectionError::Input)
+                .and_then(|root| inspect(source, root, args.json, v2, manifest.as_ref()))
             {
                 Ok(write) => write,
-                Err(_) => {
+                Err(InspectionError::Manifest(error)) => return manifests::fail(false, error),
+                Err(InspectionError::Input) => {
                     return analysis_failure(
                         args.json,
                         if v2 { "2.0.0" } else { "1.0.0" },
@@ -615,11 +702,24 @@ fn run(arguments: &[OsString]) -> u8 {
                 return analysis_input_error(args.json, INPUT_MESSAGE);
             };
             match merge::merge(&sources, root, &output, key.as_deref(), policy, overwrite) {
-                Ok(receipt) if args.json => write_json(&receipt),
-                Ok(receipt) => print_line(&format!(
-                    "Merge complete: {} rows",
-                    receipt["output"]["row_count"]
-                )),
+                Ok(receipt) => {
+                    let printed = if args.json {
+                        write_json(&receipt)
+                    } else {
+                        print_line(&format!(
+                            "Merge complete: {} rows",
+                            receipt["output"]["row_count"]
+                        ))
+                    };
+                    if printed.is_ok()
+                        && let Some(target) = &manifest
+                        && let Err(error) =
+                            manifests::merge(target, &receipt, key.as_deref(), policy, overwrite)
+                    {
+                        return manifests::fail(false, error);
+                    }
+                    printed
+                }
                 Err(merge::MergeError::Input(_)) => {
                     return analysis_input_error(args.json, INPUT_MESSAGE);
                 }
@@ -677,34 +777,74 @@ fn run(arguments: &[OsString]) -> u8 {
             let Some(root) = root.filter(|root| access::validate_allowed_root(root).is_ok()) else {
                 return analysis_input_error(args.json, SPEC_INPUT);
             };
-            let Ok(raw) = read_spec(&spec, Some(root)) else {
+            let read = if let Some(target) = &manifest {
+                target.read(&spec, contracts::MAX_SPEC_BYTES)
+            } else {
+                read_spec(&spec, Some(root)).map(|raw| (None, raw))
+            };
+            let Ok((spec_path, raw)) = read else {
                 return analysis_input_error(args.json, SPEC_INPUT);
             };
             let spec = match contracts::validate_spec(&raw) {
                 Ok(value) => value,
                 Err(err) => return spec_error(args.json, err.0),
             };
-            let output =
-                match analyses::analyze_with_as_of(source, root, &spec, as_of_date.as_deref()) {
-                    Ok(payload) => payload,
-                    Err(error) => return run_error(args.json, error),
-                };
-            if let Some(format) = format {
-                match analyses::format_table(output, &raw, format, context) {
-                    Ok(table) => io::stdout().lock().write_all(table.as_bytes()),
+            let evidence = match manifest
+                .as_ref()
+                .map(|target| target.fingerprint(source))
+                .transpose()
+            {
+                Ok(evidence) => evidence,
+                Err(_) => return analysis_input_error(args.json, INPUT_MESSAGE),
+            };
+            let computed = if manifest.is_some() {
+                analyses::analyze_recorded(source, root, &spec, as_of_date.as_deref())
+            } else {
+                analyses::analyze_with_as_of(source, root, &spec, as_of_date.as_deref())
+                    .map(|output| (output, analyses::Lineage::default()))
+            };
+            let (output, lineage) = match computed {
+                Ok(output) => output,
+                Err(error) => return run_error(args.json, error),
+            };
+            let printed = if let Some(format) = format {
+                match analyses::format_table(&output, &raw, format, context) {
+                    Ok(table) => Printed::Table(table),
                     Err(error) => return spec_error(args.json, error.0),
                 }
             } else if args.json {
-                write_json(&output)
+                Printed::Json(Cow::Borrowed(&output))
             } else if let Some(rows) = output["result"]["rows"].as_array() {
-                print_line(&format!("Analysis complete: {} result rows", rows.len()))
+                Printed::Line(format!("Analysis complete: {} result rows", rows.len()))
             } else {
-                print_line(&format!(
+                Printed::Line(format!(
                     "Analysis complete: {} ({})",
                     spec.analysis_id(),
                     output["result_variant"].as_str().unwrap()
                 ))
+            };
+            let written = printed.print();
+            if written.is_ok()
+                && let (Some(target), Some(evidence)) = (&manifest, &evidence)
+            {
+                let record = manifests::Analysis {
+                    spec: &spec,
+                    result: &output,
+                    lineage,
+                    as_of_date: as_of_date.as_deref(),
+                    format,
+                    include_context: context,
+                };
+                if let Err(error) = record.publish(
+                    target,
+                    evidence,
+                    provenance::evidence(spec_path, &raw, &Value::Null),
+                    &printed,
+                ) {
+                    return manifests::fail(false, error);
+                }
             }
+            written
         }
     };
     u8::from(result.is_err())

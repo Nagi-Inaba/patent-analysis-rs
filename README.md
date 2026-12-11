@@ -68,6 +68,47 @@ patent-analysis merge part-1.csv part-2.json --output merged.csv --dedupe-key Pu
 
 重複キーを指定すると、空欄以外の値が完全一致する行のうち最初の行を残します。`--dedupe-policy last` では最後の行を元の出現順で残します。列が存在しない入力や空欄のキーは重複判定から外れます。既存ファイルがある場合は終了コード6を返し、`--overwrite` 指定時のみ置換します。`--json` のレシートには入力ごとのルート相対パス、行数、SHA-256、重複除外件数と出力行数・SHA-256が含まれます。
 
+## 実行来歴の保存
+
+`inspect`、`analyze`、`merge`、`render` に `--manifest <file.json>` を付けると、入力と処理条件を別のJSONに保存できます。保存先は許可ルート配下に置きます。標準出力の形式はそのまま使えます。
+
+```powershell
+patent-analysis analyze input.csv --spec spec.json --json --manifest analysis-record.json
+patent-analysis merge part-1.csv part-2.json --output merged.csv --manifest merge-record.json --json
+```
+
+- `public_lineage` には入力のルート相対パス、SHA-256、行数、出力のSHA-256を保存します。標準入力のパスは `null` です。分析では適用された列バインディング、母集団の件数、対象年と公開遅延の警告を記録します。
+- `analytical_assumptions` にはファミリーの数え方、正規化プロファイル、重複判定、公開遅延の基準日や描画の設定を記録します。
+- `reproducibility_params` にはバイナリと契約のバージョン、検証済みSpec、実行オプションを記録します。Specに絶対パスを含む値があれば伏せ、`spec_redacted` を付けます。
+
+出力のハッシュは `inspect` と `analyze` では標準出力、`merge` と `render` では作成したCSVやSVGのバイト列を対象にします。来歴ファイルには時刻を入れず、同じ入力と条件から同じ正規JSONを生成します。処理が失敗した場合は来歴を公開しません。保存先にファイルがある場合は終了コード6を返します。
+
+## レポートの数値・引用を照合する
+
+`verify-report` は、Markdownに記載した参照先と表示値を分析結果JSONで照合します。複数の結果ファイルをまとめて渡せます。
+
+```powershell
+patent-analysis verify-report report.md --analyses ranking.json composition.json --strict --json
+patent-analysis verify-report report.md --analyses ranking.json --strict --dataset input.csv --key-column Id --json
+```
+
+- `{{composition.v1:/data/items/0/share}}` または `{{composition.v1.data.items.0.share}}` で、分析結果の項目を参照します。
+- `{{composition.v1:/data/items/0/share=0.25}}` や `25% <!-- ref: composition.v1:/data/items/0/share -->` で表示値も照合します。値は表示桁に丸めた範囲で比較します。`%` が付いた表示は、割合の結果を100倍して比較します。末尾が `_percent` の項目と `percent` は百分率の値として扱います。
+- `--strict` では本文・表にある参照のない数値を行番号付きで報告します。日付や公報番号などは検査の対象外です。参照先が不要な数値は、同じ行に `<!-- allow-number: 10 -->` のように明示できます。
+- `> [A001:Title] 「熱交換器」` のような引用は、`--strict` とデータセット指定を組み合わせて照合します。キー `A001` の一意な行にある列 `Title` に引用文字列が含まれることを確認します。
+
+検証が通ると終了コード0を返します。JSON破損、分析IDの重複、引用照合に必要な引数の不足は2です。ファイルへのアクセス拒否と照合不一致は3、コマンド構文の誤りは4です。
+
+## スナップショットの差分を確認する
+
+`diff` は、基準と現在のCSVまたはJSONをキー列で突き合わせます。各ファイルで同じキーが複数回出る場合は先頭の行を使い、空欄と重複の件数を要約に残します。
+
+```powershell
+patent-analysis diff baseline.csv current.json --key Id --applicant-col Applicant --class-col IPC --status-col Status --format markdown
+```
+
+既定の出力はJSONです。出願人と分類の列を指定すると、複数値をセミコロンまたは縦線で区切って件数を集計します。増減上位は `--top-n` で件数を指定できます。基準件数が0の増減率は `null` です。ステータスは継続するキーだけを比較します。追加・削除のキー一覧は別々に最大1,000件で、要約には全件数を表示します。
+
 ## 対応する分析（32種）と SVG 描画マーク（28種）
 
 全カタログと各パラメータ・結果スキーマは `patent-analysis capabilities --json` および `patent-analysis schema <name>` で取得できます。
@@ -137,7 +178,7 @@ patent-analysis-mcp --input-root 'data=<input-root-dir>' --output-root 'svg=<svg
 - `3`: データ読込・分析・描画の実行エラー
 - `4`: 許可ルート外アクセス、シンボリックリンク／ジャンクション／`SUBST` 拒否
 - `5`: Node.js ランタイム不在または非対応バージョン
-- `6`: SVGの内容不一致、またはCSV結合結果の公開時の出力衝突
+- `6`: SVGの内容不一致、またはCSV結合・実行来歴の出力ファイルの衝突
 
 ## テスト
 

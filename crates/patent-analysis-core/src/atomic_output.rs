@@ -110,3 +110,21 @@ impl Drop for Temporary {
         }
     }
 }
+
+pub(crate) fn valid_filename(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or_default().trim_end();
+    let device = stem.to_ascii_uppercase();
+    let numbered = device
+        .strip_prefix("COM")
+        .or_else(|| device.strip_prefix("LPT"));
+    !(matches!(
+        device.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+    ) || numbered.is_some_and(|suffix| {
+        matches!(
+            suffix,
+            "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+        )
+    }) || name.contains(['<', '>', '"', ':', '|', '?', '*'])
+        || name.chars().any(char::is_control))
+}

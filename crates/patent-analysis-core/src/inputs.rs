@@ -288,6 +288,7 @@ struct Projected<'a> {
     cells: Vec<String>,
     rows: Vec<NormalizedRow>,
     contributions: usize,
+    bindings: Option<Map<String, Value>>,
 }
 
 impl Projection for Projected<'_> {
@@ -307,6 +308,12 @@ impl Projection for Projected<'_> {
         self.slots.resize(header.len(), None);
         for (slot, column) in columns.0.into_iter().enumerate() {
             self.slots[column] = Some(slot);
+            if let Some(bindings) = &mut self.bindings {
+                bindings.insert(
+                    self.spec.roles[slot].clone(),
+                    Value::String(header[column].clone()),
+                );
+            }
         }
         Ok(())
     }
@@ -367,6 +374,7 @@ impl<'a> Projected<'a> {
             cells: vec![String::new(); spec.roles.len()],
             rows: Vec::new(),
             contributions: 0,
+            bindings: None,
         }
     }
 }
@@ -377,6 +385,14 @@ pub(crate) fn project_dataset(
     spec: &AnalysisSpec,
 ) -> Result<Vec<NormalizedRow>, InspectError> {
     let mut projection = Projected::new(spec, catalog);
+    project_records(dataset, &mut projection)?;
+    Ok(projection.rows)
+}
+
+fn project_records(
+    dataset: &crate::dataset::Dataset,
+    projection: &mut Projected<'_>,
+) -> Result<(), InspectError> {
     projection.bind(&dataset.header)?;
     for (index, row) in dataset.rows.iter().enumerate() {
         for (column, cell) in row.iter().enumerate() {
@@ -386,7 +402,7 @@ pub(crate) fn project_dataset(
         }
         projection.row(index + 1)?;
     }
-    Ok(projection.rows)
+    Ok(())
 }
 
 pub fn read_rows(
@@ -394,14 +410,30 @@ pub fn read_rows(
     root: &OsStr,
     spec: &AnalysisSpec,
 ) -> Result<(usize, Vec<NormalizedRow>), InspectError> {
+    load_rows(source, root, spec, None)
+}
+
+pub(crate) fn load_rows(
+    source: &OsStr,
+    root: &OsStr,
+    spec: &AnalysisSpec,
+    bindings: Option<&mut Value>,
+) -> Result<(usize, Vec<NormalizedRow>), InspectError> {
     let catalog = Catalog::load().ok_or(InspectError::Invalid)?;
-    if crate::dataset::is_json(source) {
-        let dataset = crate::dataset::read_v2(source, root)?;
-        let rows = project_dataset(&dataset, &catalog, spec)?;
-        return Ok((dataset.rows.len(), rows));
-    }
-    let reader = access::open_verified_reader(source, root, MAX_BYTES)?;
     let mut projection = Projected::new(spec, &catalog);
-    let count = csv_v2::scan_projected(reader, &catalog, &mut projection)?;
+    if bindings.is_some() {
+        projection.bindings = Some(Map::new());
+    }
+    let count = if crate::dataset::is_json(source) {
+        let dataset = crate::dataset::read_v2(source, root)?;
+        project_records(&dataset, &mut projection)?;
+        dataset.rows.len()
+    } else {
+        let reader = access::open_verified_reader(source, root, MAX_BYTES)?;
+        csv_v2::scan_projected(reader, &catalog, &mut projection)?
+    };
+    if let Some(bindings) = bindings {
+        *bindings = Value::Object(projection.bindings.unwrap());
+    }
     Ok((count, projection.rows))
 }

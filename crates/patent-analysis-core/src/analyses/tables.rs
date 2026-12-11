@@ -432,11 +432,12 @@ fn context_row(
 }
 
 pub fn format_table(
-    document: Value,
+    document: impl std::borrow::Borrow<Value>,
     raw_spec: &[u8],
     format: TableFormat,
     context: bool,
 ) -> Result<String, AnalysisContractError> {
+    let document = document.borrow();
     let csv = format == TableFormat::Csv;
     let id = document["analysis_id"].as_str().unwrap_or("ranking.v1");
     let tables = tables(id);

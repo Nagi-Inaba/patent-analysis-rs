@@ -399,6 +399,35 @@ impl VerifiedDirectory {
         Ok((relative, read_bounded(file, size, limit)?))
     }
 
+    pub(crate) fn lock_relative(
+        &self,
+        source: &OsStr,
+        limit: u64,
+    ) -> Result<(PathBuf, VerifiedReader<File>), InspectError> {
+        self.verify()?;
+        let (checked, _) = open_verified(source, self.path.as_os_str(), limit)?;
+        let resolved = final_path(&checked)?;
+        require_inside(&self.path, &resolved)?;
+        let (_, input) = locked_local_file(resolved.as_os_str())?;
+        let opened = Information::read(&input)?;
+        same_identity(&Information::read(&checked)?, &opened)?;
+        if opened.size > limit {
+            return Err(Access);
+        }
+        self.verify()?;
+        let relative = resolved
+            .components()
+            .skip(self.path.components().count())
+            .collect();
+        Ok((
+            relative,
+            VerifiedReader {
+                file: input,
+                remaining: limit,
+            },
+        ))
+    }
+
     pub(crate) fn output_parent(&self, output: &OsStr) -> Result<(Self, OsString), InspectError> {
         validate_path(output)?;
         self.verify()?;

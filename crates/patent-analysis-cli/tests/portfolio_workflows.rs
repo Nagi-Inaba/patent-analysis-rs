@@ -453,3 +453,357 @@ fn catalog_keeps_old_marks_and_adds_three_public_analyses() {
         }
     }
 }
+
+#[test]
+fn manifests_are_canonical_relative_and_do_not_change_stdout() {
+    use patent_analysis_core::provenance::hash;
+
+    let f = Fixture::new();
+    f.write("one.csv", b"Id,Applicant\nA,X\n");
+    f.write("two.json", br#"[{"Id":"B","Applicant":"Y"}]"#);
+    let inspect = [
+        "inspect",
+        "one.csv",
+        "--profile",
+        "column-alias.v2",
+        "--json",
+    ];
+    let before = f.run(&inspect);
+    let mut with = inspect.to_vec();
+    with.extend_from_slice(&["--manifest", "inspect.json"]);
+    assert_eq!(f.run(&with).stdout, before.stdout);
+    let evidence = fs::read(f.0.join("inspect.json")).unwrap();
+    let record: Value = serde_json::from_slice(&evidence).unwrap();
+    assert_eq!(record["command"], "inspect");
+    assert_eq!(record["provenance_contract_version"], "1.0.0");
+    assert_eq!(
+        record["public_lineage"]["inputs"][0],
+        json!({
+            "path":"one.csv","row_count":1,"sha256":hash(b"Id,Applicant\nA,X\n")
+        })
+    );
+    assert_eq!(
+        record["public_lineage"]["output"]["sha256"],
+        hash(&before.stdout)
+    );
+    assert_eq!(
+        record["public_lineage"]["column_bindings"]["applicant"],
+        json!(["Applicant"])
+    );
+    assert_eq!(f.run(&with).status.code(), Some(6));
+    assert_eq!(fs::read(f.0.join("inspect.json")).unwrap(), evidence);
+    *with.last_mut().unwrap() = "replica.json";
+    assert_eq!(f.run(&with).stdout, before.stdout);
+    assert_eq!(fs::read(f.0.join("replica.json")).unwrap(), evidence);
+    let collision = f.run(&[
+        "merge",
+        "one.csv",
+        "two.json",
+        "--output",
+        "should-not-exist.csv",
+        "--manifest",
+        "inspect.json",
+        "--json",
+    ]);
+    assert_eq!(collision.status.code(), Some(6));
+    assert!(!f.0.join("should-not-exist.csv").exists());
+
+    let merged = json_success(&f.run(&[
+        "merge",
+        "one.csv",
+        "two.json",
+        "--output",
+        "merged.csv",
+        "--dedupe-key",
+        "Id",
+        "--manifest",
+        "merge.json",
+        "--json",
+    ]));
+    let record: Value = serde_json::from_slice(&fs::read(f.0.join("merge.json")).unwrap()).unwrap();
+    assert_eq!(record["public_lineage"]["inputs"], merged["inputs"]);
+    assert_eq!(
+        record["public_lineage"]["output"]["sha256"],
+        hash(&fs::read(f.0.join("merged.csv")).unwrap())
+    );
+    assert_eq!(
+        record["reproducibility_params"]["options"]["dedupe_policy"],
+        "first"
+    );
+
+    let failure = f.run(&[
+        "inspect",
+        "missing.csv",
+        "--manifest",
+        "failed.json",
+        "--json",
+    ]);
+    assert_eq!(failure.status.code(), Some(3));
+    assert!(!f.0.join("failed.json").exists());
+    for target in ["../out.json", "out.csv", "CON.json", "out.json:stream"] {
+        assert_eq!(
+            f.run(&["inspect", "one.csv", "--manifest", target, "--json"])
+                .status
+                .code(),
+            Some(3)
+        );
+    }
+}
+
+#[test]
+fn analysis_manifest_records_resolved_columns_and_exact_table_bytes() {
+    use patent_analysis_core::provenance::hash;
+
+    let f = Fixture::new();
+    f.write("data.csv", "Year,Applicant\n2024,X\n2025,Y\n");
+    let mut spec = f.spec(
+        "timeline.v1",
+        json!({"year":"Year","applicant":"Applicant"}),
+        json!({"date_role":"year","series_role":"applicant","top_n":2}),
+        json!([]),
+    );
+    spec["population"]["filters"] = json!([{
+        "role":"applicant", "effect":"exclude", "match":"exact", "value": f.0.to_string_lossy(),
+    }]);
+    f.write("spec.json", serde_json::to_vec(&spec).unwrap());
+    let no_manifest = f.analyze(&["--as-of-date", "2026-04-30", "--format", "csv"]);
+    let with_manifest = f.analyze(&[
+        "--as-of-date",
+        "2026-04-30",
+        "--format",
+        "csv",
+        "--manifest",
+        "analysis.json",
+    ]);
+    assert_eq!(with_manifest.status.code(), Some(0));
+    assert_eq!(with_manifest.stdout, no_manifest.stdout);
+    let evidence = fs::read(f.0.join("analysis.json")).unwrap();
+    let record: Value = serde_json::from_slice(&evidence).unwrap();
+    let lineage = &record["public_lineage"];
+    assert_eq!(
+        lineage["column_bindings"],
+        json!({"applicant":"Applicant","year":"Year"})
+    );
+    assert_eq!(lineage["output"]["sha256"], hash(&no_manifest.stdout));
+    assert_eq!(
+        lineage["year_range"],
+        json!({"start_year":2024,"end_year":2025})
+    );
+    assert_eq!(
+        lineage["publication_lag"][0]["affected_years"],
+        json!([2024, 2025])
+    );
+    assert_eq!(lineage["inputs"][1]["path"], "spec.json");
+    assert_eq!(
+        lineage["inputs"][1]["sha256"],
+        hash(&fs::read(f.0.join("spec.json")).unwrap())
+    );
+    assert_eq!(
+        record["reproducibility_params"]["spec"]["population"]["filters"][0]["value"],
+        "[redacted-path]"
+    );
+
+    let stdin_args = [
+        "analyze",
+        "data.csv",
+        "--spec",
+        "-",
+        "--manifest",
+        "stdin.json",
+        "--json",
+    ];
+    let mut proc = Command::new(env!("CARGO_BIN_EXE_patent-analysis"))
+        .current_dir(&f.0)
+        .env("PATENT_ANALYSIS_ALLOWED_ROOT", &f.0)
+        .args(stdin_args)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let raw = fs::read(f.0.join("spec.json")).unwrap();
+    proc.stdin.take().unwrap().write_all(&raw).unwrap();
+    assert!(proc.wait_with_output().unwrap().status.success());
+    let record: Value = serde_json::from_slice(&fs::read(f.0.join("stdin.json")).unwrap()).unwrap();
+    assert_eq!(record["public_lineage"]["inputs"][1]["path"], Value::Null);
+    assert_eq!(record["public_lineage"]["inputs"][1]["sha256"], hash(&raw));
+}
+
+#[test]
+fn report_accepts_pointers_dot_paths_rounding_exemptions_and_dataset_quotes() {
+    let f = Fixture::new();
+    f.write("one.json", br#"{"analysis_id":"rta.v1","data":{"share":0.24651,"name":"Alpha","a/b":12.349,"~key":true}}"#);
+    f.write("two.json", br#"{"analysis_id":"rta","data":{"m":99}}"#);
+    f.write(
+        "three.json",
+        br#"{"analysis_id":"ranking.v2","data":{"count":400}}"#,
+    );
+    f.write("data.csv", "Id,Title\nA1,熱交換器の実施例12\nA2,別の要約\n");
+    f.write(
+        "report.md",
+        concat!(
+            "# 1. 根拠\n",
+            "{{rta.v1:/data/a~1b=12.35}} と {{rta.v1.data.name}} と {{rta.v1:/data/~0key=true}}\n",
+            "**24.7%** <!-- ref: rta.v1:/data/share -->\n",
+            "{{ranking.v2:/data/count=400}} と {{rta.data.m}}\n",
+            "検証対象は2024年、2024-05-15公開。分類A01B 33/00、資料US 2024/0123456 A1。\n",
+            "`sample 765` と https://example.test/916 。公開上限66 <!-- allow-number: 66 -->\n",
+            "~~~text\n787 {{ignored:/pointer}}\n~~~\n",
+            "> [A1:Title] 「実施例12」\n",
+            "> [A1:Title] \"熱交換器\"\n",
+            "\n    indented 12345\n",
+        ),
+    );
+    let result = json_success(&f.run(&[
+        "verify-report",
+        "report.md",
+        "--analyses",
+        "one.json",
+        "two.json",
+        "--analyses=three.json",
+        "--strict",
+        "--dataset",
+        "data.csv",
+        "--key-column",
+        "Id",
+        "--json",
+    ]));
+    assert_eq!(result["verified"], true);
+    assert_eq!(result["findings"], json!([]));
+}
+
+#[test]
+fn report_returns_findings_and_distinguishes_access_from_contract_errors() {
+    let f = Fixture::new();
+    f.write(
+        "analysis.json",
+        br#"{"analysis_id":"composition.v1","data":{"x":10.25}}"#,
+    );
+    f.write("bad.json", b"{broken");
+    f.write("data.csv", "Id,Title\nA1,Alpha\n");
+    f.write(
+        "report.md",
+        concat!(
+            "{{composition.v1:/data/x=8.25}}\n",
+            "| 99 | {{composition.v1:/missing}} |\n",
+            "> [A1:Title] 「Beta」\n",
+            "4 <!-- allow-number: 4 --> 4\n",
+        ),
+    );
+    let args = [
+        "verify-report",
+        "report.md",
+        "--analyses",
+        "analysis.json",
+        "--json",
+        "--strict",
+        "--dataset",
+        "data.csv",
+        "--key-column",
+        "Id",
+    ];
+    let result = f.run(&args);
+    assert_eq!(result.status.code(), Some(3));
+    let output: Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(output["verified"], false);
+    let findings = output["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| (f["line"].as_u64().unwrap(), f["code"].as_str().unwrap()))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        findings,
+        [
+            (1, "value_mismatch"),
+            (2, "invalid_reference"),
+            (2, "unbacked_number"),
+            (3, "excerpt_mismatch"),
+            (4, "unbacked_number")
+        ]
+    );
+    for (extra, code) in [
+        (vec!["--analyses", "analysis.json", "analysis.json"], 2),
+        (vec!["--analyses", "bad.json"], 2),
+        (vec!["--analyses", "analysis.json", "--strict"], 2),
+        (vec!["--analyses", "../analysis.json"], 3),
+        (vec!["--analyses"], 4),
+    ] {
+        let mut args = vec!["verify-report", "report.md", "--json"];
+        args.extend(extra);
+        assert_eq!(f.run(&args).status.code(), Some(code));
+    }
+}
+
+#[test]
+fn diff_uses_first_keys_and_is_deterministic_for_multivalued_columns() {
+    let f = Fixture::new();
+    f.write("baseline.csv", "Id,Applicant,Class,Status\nA,Alice|Bob;Alice,C02;A01,Pending\nA,Ignore,Z99,Closed\nB,Leaving,A01,Closed\n,,A01,Open\n");
+    f.write("current.json", br#"[{"Id":"A","Applicant":"Alice","Class":"C02","Status":"Granted"},{"Id":"C","Applicant":"Joining|Bob","Class":"B05","Status":"Pending"}]"#);
+    let args = [
+        "diff",
+        "baseline.csv",
+        "current.json",
+        "--key",
+        "Id",
+        "--applicant-col",
+        "Applicant",
+        "--class-col",
+        "Class",
+        "--status-col",
+        "Status",
+        "--top-n",
+        "3",
+    ];
+    let result = json_success(&f.run(&args));
+    assert_eq!(result["added_keys"], json!(["C"]));
+    assert_eq!(result["removed_keys"], json!(["B"]));
+    assert_eq!(result["summary"]["baseline"]["duplicate_key_rows"], 1);
+    assert_eq!(result["summary"]["baseline"]["empty_key_rows"], 1);
+    assert_eq!(result["summary"]["continuing_count"], 1);
+    assert_eq!(result["applicants"]["entrants"][0]["label"], "Joining");
+    assert_eq!(result["applicants"]["exits"][0]["label"], "Leaving");
+    assert_eq!(
+        result["classifications"]["increases"][0],
+        json!({"label":"B05","baseline_count":0,"current_count":1,"delta":1,"change_rate":null})
+    );
+    assert_eq!(result["classifications"]["decreases"][0]["delta"], -2);
+    assert_eq!(
+        result["status_transitions"],
+        json!([{"from":"Pending","to":"Granted","count":1}])
+    );
+    let mut md = args.to_vec();
+    md.extend_from_slice(&["--format", "markdown"]);
+    let output = f.run(&md);
+    assert!(text(&output).contains("# スナップショット比較"));
+    assert!(text(&output).contains("| Pending | Granted | 1 |"));
+    assert_eq!(
+        f.run(&["diff", "baseline.csv", "../current.json", "--key", "Id"])
+            .status
+            .code(),
+        Some(3)
+    );
+}
+
+#[test]
+fn diff_truncates_sorted_keys_without_losing_summary_counts() {
+    let f = Fixture::new();
+    f.write("baseline.csv", "Id\n");
+    let mut many = String::from("Id\n");
+    for i in (0..1002).rev() {
+        many.push_str(&format!("K{i:04}\n"));
+    }
+    f.write("many.csv", many);
+    let result =
+        json_success(&f.run(&["diff", "baseline.csv", "many.csv", "--key", "Id", "--json"]));
+    assert_eq!(result["summary"]["added_count"], 1002);
+    assert_eq!(result["truncated"], true);
+    assert_eq!(result["added_keys"].as_array().unwrap().len(), 1000);
+    assert_eq!(result["added_keys"][0], "K0000");
+    assert_eq!(result["added_keys"][999], "K0999");
+    let help = f.run(&["--help"]);
+    assert!(
+        ["render", "merge", "verify-report", "diff"]
+            .into_iter()
+            .all(|command| text(&help).contains(command))
+    );
+}

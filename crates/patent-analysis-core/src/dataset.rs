@@ -147,7 +147,45 @@ fn json_snapshot(raw: &[u8], native_arrays: &[String]) -> Result<Dataset, Inspec
     })
 }
 
-pub(crate) fn merge_input(
+pub(crate) fn relative_name(path: &Path) -> Result<String, InspectError> {
+    Ok(path
+        .to_str()
+        .ok_or(InspectError::Access)?
+        .replace('\\', "/"))
+}
+
+#[derive(Default)]
+pub(crate) struct SnapshotLimit {
+    bytes: u64,
+    rows: usize,
+    cells: usize,
+}
+
+impl SnapshotLimit {
+    pub fn read(
+        &mut self,
+        source: &OsStr,
+        root: &access::VerifiedDirectory,
+    ) -> Result<(std::path::PathBuf, Dataset), InspectError> {
+        if !is_json(source)
+            && !Path::new(source)
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("csv"))
+        {
+            return Err(InspectError::Format);
+        }
+        let (name, data) = snapshot(source, root, access::MAX_BYTES - self.bytes)?;
+        self.bytes += data.byte_size as u64;
+        self.rows += data.rows.len();
+        self.cells += (data.rows.len() + 1) * data.header.len();
+        if self.rows > csv_v2::MAX_ROWS || self.cells > csv_v2::MAX_CELLS {
+            return Err(InspectError::Cells);
+        }
+        Ok((name, data))
+    }
+}
+
+fn snapshot(
     source: &OsStr,
     root: &access::VerifiedDirectory,
     remaining: u64,
