@@ -1,5 +1,9 @@
+mod doctor;
+#[cfg(test)]
+mod documented_commands;
 mod manifests;
 mod report_commands;
+mod skills;
 
 use patent_analysis_core::{
     InspectError, access,
@@ -390,6 +394,49 @@ struct RenderArguments {
     json: bool,
 }
 
+fn parse_render(arguments: &[OsString]) -> Option<RenderArguments> {
+    let mut args = RenderArguments::default();
+    let mut iter = arguments.iter();
+    while let Some(argument) = iter.next() {
+        let argument = argument.to_str()?;
+        let (name, inline) = argument
+            .split_once('=')
+            .map_or((argument, None), |(name, value)| (name, Some(value)));
+        if name == "--json" && inline.is_none() {
+            args.json = true;
+            continue;
+        }
+        let value = inline.map(OsString::from).or_else(|| {
+            let next = iter.next()?;
+            (next == "-" || !next.to_string_lossy().starts_with('-')).then(|| next.clone())
+        })?;
+        match name {
+            "--analysis" => args.analysis = Some(value),
+            "--overlay" => args.overlay = Some(value),
+            "--output" => args.output = Some(value),
+            "--manifest" if args.manifest.is_none() => args.manifest = Some(value),
+            "--node" => args.node = Some(value),
+            "--mark" if value.to_str().is_some_and(render::is_mark) => args.mark = Some(value),
+            "--palette"
+                if matches!(
+                    value.to_str(),
+                    Some("standard" | "colorblind" | "monochrome" | "high-contrast")
+                ) =>
+            {
+                args.palette = Some(value);
+            }
+            "--value-labels" if matches!(value.to_str(), Some("shown" | "hidden")) => {
+                args.value_labels = Some(value)
+            }
+            _ => return None,
+        }
+    }
+    let source = args.analysis.as_deref()?;
+    args.output.as_ref()?;
+    (args.json && !(source == "-" && args.overlay.as_deref().is_some_and(|path| path == "-")))
+        .then_some(args)
+}
+
 fn render_error(error: render::RenderError) -> u8 {
     let _ = write_json(&error.payload());
     error.exit()
@@ -447,53 +494,12 @@ options:
             .is_err(),
         );
     }
-    let mut args = RenderArguments::default();
-    let mut iter = arguments.iter();
-    while let Some(argument) = iter.next() {
-        let Some(argument) = argument.to_str() else {
-            return render_error(RenderError::Usage);
-        };
-        let (name, inline) = argument
-            .split_once('=')
-            .map_or((argument, None), |(name, value)| (name, Some(value)));
-        if name == "--json" && inline.is_none() {
-            args.json = true;
-            continue;
-        }
-        let Some(value) = inline.map(OsString::from).or_else(|| {
-            let next = iter.next()?;
-            (next == "-" || !next.to_string_lossy().starts_with('-')).then(|| next.clone())
-        }) else {
-            return render_error(RenderError::Usage);
-        };
-        match name {
-            "--analysis" => args.analysis = Some(value),
-            "--overlay" => args.overlay = Some(value),
-            "--output" => args.output = Some(value),
-            "--manifest" if args.manifest.is_none() => args.manifest = Some(value),
-            "--node" => args.node = Some(value),
-            "--mark" if value.to_str().is_some_and(render::is_mark) => args.mark = Some(value),
-            "--palette"
-                if matches!(
-                    value.to_str(),
-                    Some("standard" | "colorblind" | "monochrome" | "high-contrast")
-                ) =>
-            {
-                args.palette = Some(value);
-            }
-            "--value-labels" if matches!(value.to_str(), Some("shown" | "hidden")) => {
-                args.value_labels = Some(value)
-            }
-            _ => return render_error(RenderError::Usage),
-        }
-    }
-    let (Some(source), Some(output)) = (args.analysis.as_deref(), args.output.as_deref()) else {
+    let Some(args) = parse_render(arguments) else {
         return render_error(RenderError::Usage);
     };
+    let source = args.analysis.as_deref().unwrap();
+    let output = args.output.as_deref().unwrap();
     let overlay = args.overlay.as_deref();
-    if !args.json || (source == "-" && overlay.is_some_and(|path| path == "-")) {
-        return render_error(RenderError::Usage);
-    }
     let root = std::env::var_os(ALLOWED_ROOT);
     let manifest = match manifests::prepare(root.as_deref(), args.manifest.as_deref()) {
         Ok(manifest) => manifest,
@@ -555,8 +561,49 @@ options:
     }
 }
 
+fn is_help(args: &[OsString]) -> bool {
+    matches!(args, [arg] if arg == "--help" || arg == "-h")
+}
+
+fn split_option(arg: &OsStr) -> Option<(&str, Option<&str>)> {
+    let option = arg.to_str()?;
+    Some(
+        option
+            .split_once('=')
+            .map_or((option, None), |(name, value)| (name, Some(value))),
+    )
+}
+
+fn option_value<'a>(
+    inline: Option<&str>,
+    args: &mut impl Iterator<Item = &'a OsString>,
+) -> Option<OsString> {
+    match inline {
+        Some(text) if !text.is_empty() => Some(text.into()),
+        Some(_) => None,
+        None => args
+            .next()
+            .filter(|arg| !arg.is_empty() && !arg.to_string_lossy().starts_with('-'))
+            .cloned(),
+    }
+}
+
+fn usage_error(requested_json: bool) -> u8 {
+    let _ = if requested_json {
+        write_json(&json!({"contract_version": "1.0.0", "ok": false, "error": {
+            "code": "usage.invalid", "message": USAGE_MESSAGE, "retryable": false, "details": {}
+        }}))
+    } else {
+        write!(io::stderr().lock(), "{USAGE_MESSAGE}{NEWLINE}")
+    };
+    4
+}
+
 fn run(arguments: &[OsString]) -> u8 {
     match arguments.first().and_then(|arg| arg.to_str()) {
+        Some("doctor") => return doctor::run(&arguments[1..]),
+        Some("mcp") => return patent_analysis_mcp::run(&arguments[1..]),
+        Some("skills") => return skills::run(&arguments[1..]),
         Some("verify-report") => return report_commands::verify(&arguments[1..]),
         Some("diff") => return report_commands::diff(&arguments[1..]),
         _ => {}
@@ -591,17 +638,10 @@ fn run(arguments: &[OsString]) -> u8 {
                 )
             })
     {
-        return u8::from(print_line("Usage: patent-analysis <contract | capabilities | validate-plan | validate-spec | schema | inspect | analyze | merge | render | verify-report | diff> [options]").is_err());
+        return u8::from(print_line("Usage: patent-analysis <contract | capabilities | validate-plan | validate-spec | schema | inspect | analyze | merge | render | verify-report | diff | doctor | mcp | skills> [options]").is_err());
     }
     let Some(args) = parse(arguments) else {
-        let _ = if requested_json {
-            write_json(&json!({"contract_version": "1.0.0", "ok": false, "error": {
-                "code": "usage.invalid", "message": USAGE_MESSAGE, "retryable": false, "details": {}
-            }}))
-        } else {
-            write!(io::stderr().lock(), "{USAGE_MESSAGE}{NEWLINE}")
-        };
-        return 4;
+        return usage_error(requested_json);
     };
     let root = std::env::var_os(ALLOWED_ROOT);
     let root = root.as_deref();

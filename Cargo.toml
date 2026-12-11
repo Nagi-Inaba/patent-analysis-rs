@@ -11,6 +11,11 @@ version = "0.2.0"
 edition = "2024"
 license = "Apache-2.0"
 
+[profile.release]
+lto = "thin"
+strip = true
+codegen-units = 1
+
 [workspace.dependencies]
 memchr = "2.7"
 serde = { version = "1", features = ["derive"] }
@@ -20,4 +25,4 @@ unicode-normalization = "=0.1.24"
 regex = "1"
 jsonschema = { version = "0.30", default-features = false }
 ryu = "1"
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_WindowsProgramming"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Security", "Win32_Security_Cryptography_Catalog", "Win32_Security_Cryptography_Sip", "Win32_Security_WinTrust", "Win32_Storage_FileSystem", "Win32_System_WindowsProgramming"] }

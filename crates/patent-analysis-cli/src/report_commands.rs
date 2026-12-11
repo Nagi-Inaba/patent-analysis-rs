@@ -189,6 +189,23 @@ impl DiffArguments {
     }
 }
 
+fn parse_diff(args: &[OsString]) -> Option<(&OsStr, &OsStr, DiffArguments)> {
+    let [baseline, current, rest @ ..] = args else {
+        return None;
+    };
+    let options = DiffArguments::parse(rest).filter(|_| !flag(baseline) && !flag(current))?;
+    Some((baseline, current, options))
+}
+
+#[cfg(test)]
+pub(super) fn documented_syntax(command: &str, args: &[OsString]) -> bool {
+    match command {
+        "verify-report" => VerifyArguments::parse(args).is_some(),
+        "diff" => parse_diff(args).is_some(),
+        _ => false,
+    }
+}
+
 pub fn diff(args: &[OsString]) -> u8 {
     if matches!(args, [one] if one == "--help" || one == "-h") {
         return u8::from(print_line("Usage: patent-analysis diff <baseline> <current> --key <column> [--applicant-col <column>] [--class-col <column>] [--status-col <column>] [--top-n <N>] [--format json|markdown] [--json]").is_err());
@@ -199,11 +216,7 @@ pub fn diff(args: &[OsString]) -> u8 {
         || args
             .windows(2)
             .any(|pair| pair[0] == "--format" && pair[1] == "json");
-    let [baseline, current, rest @ ..] = args else {
-        return usage(requested_json);
-    };
-    let Some(args) = DiffArguments::parse(rest).filter(|_| !flag(baseline) && !flag(current))
-    else {
+    let Some((baseline, current, args)) = parse_diff(args) else {
         return usage(requested_json);
     };
     let markdown = args.markdown == Some(true);

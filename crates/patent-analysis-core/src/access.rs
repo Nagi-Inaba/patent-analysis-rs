@@ -443,6 +443,77 @@ impl VerifiedDirectory {
         Ok((parent, filename))
     }
 
+    pub(crate) fn create_directories(
+        path: &OsStr,
+        allowed_root: Option<&Self>,
+    ) -> Result<Vec<Self>, InspectError> {
+        use crate::atomic_output::valid_filename;
+
+        validate_path(path)?;
+        let path = Path::new(path);
+        if !path.is_absolute()
+            && path
+                .components()
+                .any(|part| matches!(part, Component::RootDir | Component::Prefix(_)))
+        {
+            return Err(Access);
+        }
+        let target = match allowed_root {
+            Some(root) => {
+                root.verify()?;
+                root.path.join(path)
+            }
+            None => std::path::absolute(path).map_err(|_| Access)?,
+        };
+        local_drive(&target)?;
+        if let Some(root) = allowed_root {
+            require_inside(&root.path, &target)?;
+        }
+
+        let mut components = target.components();
+        let mut drive = PathBuf::new();
+        drive.push(components.next().ok_or(Access)?.as_os_str());
+        drive.push(components.next().ok_or(Access)?.as_os_str());
+        let segments: Vec<_> = components
+            .map(|part| match part {
+                Component::Normal(name) => name
+                    .to_str()
+                    .filter(|value| !value.ends_with(['.', ' ']) && valid_filename(value))
+                    .ok_or(Access),
+                _ => Err(Access),
+            })
+            .collect::<Result<_, _>>()?;
+        let mut locked = vec![Self::open(drive.as_os_str())?];
+        for segment in segments {
+            let parent = locked.last().unwrap();
+            parent.verify()?;
+            let candidate = parent.path.join(segment);
+            match std::fs::symlink_metadata(&candidate) {
+                Ok(_) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                    if let Some(root) = allowed_root {
+                        require_inside(&root.path, &candidate)?;
+                    }
+                    match std::fs::create_dir(&candidate) {
+                        Ok(()) => {}
+                        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+                        Err(_) => return Err(Access),
+                    }
+                }
+                Err(_) => return Err(Access),
+            }
+            let child = Self::open(candidate.as_os_str())?;
+            if windows_lower(&candidate)? != child.comparison_path {
+                return Err(Access);
+            }
+            locked.push(child);
+        }
+        if let Some(root) = allowed_root {
+            require_inside(&root.path, locked.last().unwrap().path())?;
+        }
+        Ok(locked)
+    }
+
     pub fn open_file(&self, relative: &Path) -> Result<(PathBuf, File), InspectError> {
         self.verify()?;
         let (file, _) = open_verified(relative.as_os_str(), self.path.as_os_str(), u64::MAX)?;

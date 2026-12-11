@@ -5,12 +5,13 @@ mod output;
 mod ranking;
 mod resources;
 mod runtime;
+mod signature;
 mod text;
 
 use std::ffi::OsStr;
 
 use resources::Family;
-pub use runtime::diagnose;
+pub use runtime::{diagnose, diagnose_for_doctor};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 

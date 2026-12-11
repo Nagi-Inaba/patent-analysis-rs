@@ -1071,3 +1071,160 @@ fn oversized_text_is_a_sanitized_contract_error() {
     assert!(!String::from_utf8_lossy(&result.stdout).contains("sampletoken"));
     assert!(!f.0.join("should-not-exist.json").exists());
 }
+
+#[test]
+fn doctor_reports_redacted_environment_and_prioritizes_the_root_boundary() {
+    let f = Fixture::new();
+    f.write("unsigned.exe", "not an executable");
+    let unavailable = f.run(&["doctor", "--node", "absent.exe", "--json"]);
+    assert_eq!(unavailable.status.code(), Some(5));
+    let report: Value = serde_json::from_slice(&unavailable.stdout).unwrap();
+    assert_eq!(report["binary_version"], env!("CARGO_PKG_VERSION"));
+    assert_eq!(report["analysis_count"], 36);
+    assert_eq!(report["mark_count"], 28);
+    assert_eq!(report["root"]["status"], "ok");
+    let checks = report["runtime"]["checks"].as_array().unwrap();
+    assert_eq!(
+        checks
+            .iter()
+            .filter(|item| {
+                item["component"]
+                    .as_str()
+                    .unwrap()
+                    .starts_with("resources.")
+                    && item["ok"] == true
+            })
+            .count(),
+        5
+    );
+    let node = f.0.join("unsigned.exe");
+    let rejected = f.run(&["doctor", "--node", node.to_str().unwrap(), "--json"]);
+    assert_eq!(rejected.status.code(), Some(5));
+    let diagnostic = String::from_utf8(rejected.stdout).unwrap();
+    assert!(diagnostic.contains("node.signature_untrusted"));
+    assert!(!diagnostic.contains("unsigned.exe"));
+    assert!(!diagnostic.contains("node.probe_failed"));
+
+    let invalid = f.run(&[
+        "doctor",
+        "--root",
+        "outside-marker",
+        "--node",
+        node.to_str().unwrap(),
+        "--json",
+    ]);
+    assert_eq!(invalid.status.code(), Some(4));
+    let diagnostic = String::from_utf8(invalid.stdout).unwrap();
+    assert!(diagnostic.contains("root.invalid"));
+    assert!(diagnostic.contains("node.skipped"));
+    assert!(!diagnostic.contains("outside-marker"));
+    assert!(!diagnostic.contains("unsigned.exe"));
+    assert_eq!(
+        f.run(&["doctor", "--root", "--json"]).status.code(),
+        Some(4)
+    );
+}
+
+#[test]
+fn skills_install_matches_the_catalog_and_leaves_collisions_intact() {
+    use patent_analysis_core::provenance;
+    let f = Fixture::new();
+    let catalog = json_success(&f.run(&["skills", "list", "--json"]));
+    let arguments = [
+        "skills",
+        "install",
+        "--target",
+        "dir",
+        "--dest",
+        "nested/package",
+        "--json",
+    ];
+    let installed = json_success(&f.run(&arguments));
+    assert_eq!(installed, catalog);
+    let directory = f.0.join("nested/package");
+    for name in ["SKILL.md", "references/commands.md"] {
+        let file = &catalog["files"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|file| file["path"] == name)
+            .unwrap();
+        let bytes = fs::read(directory.join(name)).unwrap();
+        assert_eq!(file["bytes"], bytes.len());
+        assert_eq!(file["sha256"], provenance::hash(&bytes));
+        assert_eq!(file.as_object().unwrap().len(), 3);
+    }
+    fs::write(directory.join("SKILL.md"), "existing user file").unwrap();
+    assert_eq!(f.run(&arguments).status.code(), Some(6));
+    assert_eq!(
+        fs::read_to_string(directory.join("SKILL.md")).unwrap(),
+        "existing user file"
+    );
+    let mut overwrite = Vec::from(arguments);
+    overwrite.push("--overwrite");
+    assert_eq!(json_success(&f.run(&overwrite)), catalog);
+    assert_eq!(
+        provenance::hash(&fs::read(directory.join("SKILL.md")).unwrap()),
+        catalog["files"][0]["sha256"]
+    );
+
+    f.write("blocked-file", b"");
+    for invalid in [
+        "../escape-marker",
+        "blocked-file",
+        "nested/CON",
+        "nested/trailing.",
+    ] {
+        let failed = f.run(&[
+            "skills", "install", "--target", "dir", "--dest", invalid, "--json",
+        ]);
+        assert_eq!(failed.status.code(), Some(4), "{invalid}");
+        assert!(!String::from_utf8(failed.stdout).unwrap().contains(invalid));
+    }
+    assert_eq!(
+        f.run(&["skills", "install", "--target", "dir"])
+            .status
+            .code(),
+        Some(4)
+    );
+}
+
+#[test]
+fn integrated_mcp_runs_ndjson_with_the_existing_startup_contract() {
+    let f = Fixture::new();
+    let input = f.0.join("mcp input");
+    let output = f.0.join("mcp output");
+    fs::create_dir(&input).unwrap();
+    fs::create_dir(&output).unwrap();
+    f.write("requests.jsonl", concat!(
+        "{\"jsonrpc\":\"2.0\",\"method\":\"initialize\",\"id\":1,\"params\":{\"protocolVersion\":\"2025-11-25\",\"capabilities\":{},\"clientInfo\":{\"name\":\"test\",\"version\":\"1\"}}}\n",
+        "{\"jsonrpc\":\"2.0\",\"method\":\"tools/list\",\"id\":2,\"params\":{}}\n",
+    ));
+    let child = Command::new(env!("CARGO_BIN_EXE_patent-analysis"))
+        .args([
+            "mcp",
+            "--input-root",
+            &format!("data={}", input.display()),
+            "--output-root",
+            &format!("svg={}", output.display()),
+        ])
+        .stdin(File::open(f.0.join("requests.jsonl")).unwrap())
+        .output()
+        .unwrap();
+    assert!(child.status.success());
+    assert!(child.stderr.is_empty());
+    let lines: Vec<Value> = std::str::from_utf8(&child.stdout)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(lines.len(), 2);
+    assert_eq!(
+        lines[0]["result"]["serverInfo"]["name"],
+        "patent-analysis-cli"
+    );
+    assert_eq!(lines[1]["result"]["tools"].as_array().unwrap().len(), 6);
+    let other = f.run(&["mcp", "--input-root", "private=path"]);
+    assert_eq!(other.status.code(), Some(2));
+    assert_eq!(other.stderr, b"MCP startup configuration is invalid\r\n");
+}

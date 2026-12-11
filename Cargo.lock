@@ -581,6 +581,7 @@ name = "patent-analysis-cli"
 version = "0.2.0"
 dependencies = [
  "patent-analysis-core",
+ "patent-analysis-mcp",
  "serde_json",
 ]
 

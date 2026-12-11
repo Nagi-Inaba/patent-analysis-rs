@@ -10,4 +10,5 @@ path = "src/main.rs"
 
 [dependencies]
 patent-analysis-core = { path = "../patent-analysis-core" }
+patent-analysis-mcp = { path = "../patent-analysis-mcp" }
 serde_json.workspace = true

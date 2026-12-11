@@ -6,8 +6,8 @@ Python ランタイムなしで単独実行できます（SVG描画および描�
 
 ## 提供バイナリ
 
-- `patent-analysis`: データ検査、データ結合、Spec・データセット事前検証、36種類の分析、CSV/テキスト表出力、28マークのSVG描画を行う CLI
-- `patent-analysis-mcp`: 許可ルート境界付きで 6 ツールを提供するローカル stdio MCP サーバー
+- `patent-analysis` はデータの検査・結合・分析・照合、SVG描画、環境診断、スキルの配布に使えます。`mcp` サブコマンドでローカルMCPサーバーも起動できます。
+- `patent-analysis-mcp` は同じ6ツールを提供するMCP専用バイナリです。既存の起動設定を引き続き使えます。
 
 ## Python版からの高速化・省メモリ効果
 
@@ -34,6 +34,16 @@ cargo build --release --locked
 
 - `target\release\patent-analysis.exe`
 - `target\release\patent-analysis-mcp.exe`
+
+## 環境を診断する
+
+```powershell
+patent-analysis doctor --root '<input-root-dir>' --json
+```
+
+バイナリのバージョン、OSとアーキテクチャ、登録済みの分析・描画マーク数、内蔵描画バンドルのハッシュを確認できます。`doctor` は Windows の信頼ストアで Node.js の Authenticode 署名と発行元を検証してから、バージョンが `24.22.1` か確認します。`--node <path>` で診断対象を指定できます。
+
+`--root` を省略すると `PATENT_ANALYSIS_ALLOWED_ROOT` を使います。どちらもなければルート検証は省略します。ルートが不正な場合はNode.jsを起動せず、終了コード4を返します。JSONには検査結果を記録し、マシン固有のパスは含めません。
 
 ## CLI クイックスタート
 
@@ -172,26 +182,41 @@ $analysis | patent-analysis render --analysis - --output '<svg-output-dir>' --ma
 
 ## ローカル stdio MCP サーバー
 
-互いに包含関係を持たない作成済みの入力・出力ディレクトリを `--input-root` / `--output-root` に指定して起動します。
+互いに包含関係を持たない作成済みの入力・出力ディレクトリを `--input-root` と `--output-root` に指定して起動します。MCPクライアントの起動設定では、`patent-analysis` を実行ファイルにし、`mcp` を引数の先頭に置きます。
 
 ```powershell
-patent-analysis-mcp --input-root 'data=<input-root-dir>' --output-root 'svg=<svg-output-dir>'
+patent-analysis mcp --input-root 'data=<input-root-dir>' --output-root 'svg=<svg-output-dir>'
 ```
+
+`patent-analysis-mcp` を実行ファイルに指定する既存設定も使えます。専用バイナリの引数には `mcp` を含めません。
 
 - 機能カタログ取得、スキーマ取得、データセット検査、Spec事前検証、分析実行、SVG描画の 6 ツールを提供します。
 - 描画可能な分析結果はセッションあたり最大 4 件のハンドルを厳格 FIFO で保持します（5 件目発行時に最古のハンドルが失効）。`inventor-mobility-evidence.v1` は描画非対象のためスロットを消費しません。
 - 不正な起動引数は入力値を露出せず、終了コード `2` と固定の診断文を返します。
 
+## 内蔵スキルを確認・インストールする
+
+```powershell
+patent-analysis skills list --json
+patent-analysis skills install --target dir --dest '<skill-dir>' --json
+patent-analysis skills install --target codex
+```
+
+`list` は `SKILL.md` と `references/commands.md` のファイル名、バイト数、SHA-256を表示します。`install` の `--target dir` では `--dest` が必須です。相対パスは許可ルートから解決します。
+
+`codex`、`claude`、`gemini` を指定すると、既定ではホーム配下の `.codex/skills/patent-analysis-cli`、`.claude/skills/patent-analysis-cli`、`.gemini/skills/patent-analysis-cli` にそれぞれ配置します。`--dest` でインストール先を変更できます。既存ファイルは `--overwrite` を指定した場合に原子的に置換します。JSONレシートに保存先の絶対パスは含まれません。
+
 ## セキュリティ境界と終了コード
 
-入力・出力パスは固定ローカルドライブ上の許可ルート内に制限され、ルート外参照・シンボリックリンク・NTFS ジャンクション・`SUBST` ドライブを拒否します。
+許可ルートを使うコマンドは、固定ローカルドライブ上のルート内だけを扱います。`render` のSVG出力先とクライアント別の `skills install` の保存先にも固定ローカルドライブの条件が適用されます。各コマンドは対象パスのシンボリックリンク、NTFSジャンクション、`SUBST` ドライブを拒否します。
 
-- `0`: 正常終了
-- `2`: 引数構文エラー、Spec/スキーマ違反、事前検証エラー
-- `3`: データ読込・分析・描画の実行エラー
-- `4`: 許可ルート外アクセス、シンボリックリンク／ジャンクション／`SUBST` 拒否
-- `5`: Node.js ランタイム不在または非対応バージョン
-- `6`: SVGの内容不一致、またはCSV結合・実行来歴の出力ファイルの衝突
+- **0** 正常終了
+- **1** 出力ストリームやMCP通信の失敗
+- **2** Spec・操作計画・描画入力などの契約違反。MCPでは起動設定の誤り
+- **3** `inspect`、`analyze`、`merge`、`verify-report`、`diff` などのファイルアクセス拒否や読込失敗。`render` の分析結果・オーバーレイ読込失敗、データセット事前検証・レポート照合の不一致も該当
+- **4** CLIの構文誤り。必須の `render --json` を省略した場合、`doctor` のルート検証や `skills install` の保存先検証で拒否された場合も該当
+- **5** 描画ランタイムが利用できない、またはバージョンなどが不一致。`doctor` のNode.js署名検証の失敗も該当
+- **6** SVGの既存内容との衝突、SVG出力先を開けない場合、CSV結合・実行来歴・スキル配布のファイル衝突
 
 ## テスト
 

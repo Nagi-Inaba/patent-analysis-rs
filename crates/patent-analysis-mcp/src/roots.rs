@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::ffi::{OsStr, OsString};
+use std::ffi::OsString;
 use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -45,16 +45,22 @@ fn relative(value: &str) -> Result<Vec<&str>, ToolError> {
     Ok(segments)
 }
 
-impl Roots {
-    pub fn parse(arguments: impl IntoIterator<Item = OsString>) -> Result<Self, ToolError> {
-        let mut roots = Self {
-            inputs: HashMap::new(),
-            outputs: HashMap::new(),
+pub struct StartupArguments {
+    inputs: Vec<(String, OsString)>,
+    outputs: Vec<(String, OsString)>,
+    node: Option<OsString>,
+}
+
+impl StartupArguments {
+    pub fn parse(arguments: impl IntoIterator<Item = OsString>) -> Option<Self> {
+        let mut options = Self {
+            inputs: Vec::new(),
+            outputs: Vec::new(),
             node: None,
         };
         let mut arguments = arguments.into_iter();
         while let Some(argument) = arguments.next() {
-            let argument = argument.to_str().ok_or(ToolError::Input)?;
+            let argument = argument.to_str()?;
             let (option, inline) = argument
                 .split_once('=')
                 .map_or((argument, None), |(key, value)| (key, Some(value)));
@@ -62,48 +68,62 @@ impl Roots {
                 Some(value) => OsString::from(value),
                 None => arguments
                     .next()
-                    .filter(|arg| !arg.to_string_lossy().starts_with('-'))
-                    .ok_or(ToolError::Input)?,
+                    .filter(|arg| !arg.to_string_lossy().starts_with('-'))?,
             };
             if option == "--node" {
-                roots.node = Some(value);
+                options.node = Some(value);
                 continue;
             }
-            let input = match option {
-                "--input-root" => true,
-                "--output-root" => false,
-                _ => return Err(ToolError::Input),
-            };
-            let (id, path) = value
-                .to_str()
-                .and_then(|value| value.split_once('='))
-                .ok_or(ToolError::Input)?;
-            if !valid_id(id) || roots.inputs.contains_key(id) || roots.outputs.contains_key(id) {
-                return Err(ToolError::Input);
-            }
-            let directory =
-                VerifiedDirectory::open(OsStr::new(path)).map_err(|_| ToolError::Input)?;
-            if roots
-                .inputs
-                .values()
-                .chain(roots.outputs.values())
-                .any(|existing| existing.overlaps(&directory))
+            let (id, path) = value.to_str()?.split_once('=')?;
+            if !valid_id(id)
+                || options
+                    .inputs
+                    .iter()
+                    .chain(&options.outputs)
+                    .any(|(known, _)| known == id)
             {
-                return Err(ToolError::Input);
+                return None;
             }
-            let destinations = if input {
-                &mut roots.inputs
-            } else {
-                &mut roots.outputs
+            let destinations = match option {
+                "--input-root" => &mut options.inputs,
+                "--output-root" => &mut options.outputs,
+                _ => return None,
             };
-            destinations.insert(id.to_owned(), directory);
+            destinations.push((id.to_owned(), path.into()));
         }
-        if roots.inputs.is_empty() || roots.outputs.is_empty() {
-            return Err(ToolError::Input);
+        (!options.inputs.is_empty() && !options.outputs.is_empty()).then_some(options)
+    }
+
+    pub(super) fn open(self) -> Result<Roots, ToolError> {
+        let mut roots = Roots {
+            inputs: HashMap::new(),
+            outputs: HashMap::new(),
+            node: self.node,
+        };
+        for (input, entries) in [(true, self.inputs), (false, self.outputs)] {
+            for (id, path) in entries {
+                let directory = VerifiedDirectory::open(&path).map_err(|_| ToolError::Input)?;
+                if roots
+                    .inputs
+                    .values()
+                    .chain(roots.outputs.values())
+                    .any(|existing| existing.overlaps(&directory))
+                {
+                    return Err(ToolError::Input);
+                }
+                let destinations = if input {
+                    &mut roots.inputs
+                } else {
+                    &mut roots.outputs
+                };
+                destinations.insert(id, directory);
+            }
         }
         Ok(roots)
     }
+}
 
+impl Roots {
     pub fn input(&self, root: &str, value: &str) -> Result<Input<'_>, ToolError> {
         let directory = self.inputs.get(root).ok_or(ToolError::Input)?;
         let relative: PathBuf = relative(value)?.into_iter().collect();

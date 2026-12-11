@@ -178,12 +178,14 @@ mod tests {
             b"Company,Code,Family,Country,Id,Text\nA,A01,f1,JP,1,laser pump\nB,B02,f1,US,2,laser optics\n",
         )
         .unwrap();
-        let roots = crate::roots::Roots::parse([
+        let roots = crate::StartupArguments::parse([
             "--input-root".into(),
             format!("data={}", input.display()).into(),
             "--output-root".into(),
             format!("svg={}", output.display()).into(),
         ])
+        .unwrap()
+        .open()
         .unwrap();
         let request = |id: u32, method: &str, params: Value| {
             json!({"jsonrpc":"2.0","id":id,"method":method,"params":params}).to_string() + "\n"

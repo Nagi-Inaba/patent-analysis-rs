@@ -268,6 +268,26 @@ fn probe_version(output: &[u8]) -> Option<(String, String)> {
 }
 
 pub fn diagnose(node: Option<&OsStr>) -> Value {
+    diagnose_runtime(node, Probe::Version)
+}
+
+pub fn diagnose_for_doctor(node: Option<&OsStr>, root_valid: bool) -> Value {
+    let probe = if root_valid {
+        Probe::Signed
+    } else {
+        Probe::Skip
+    };
+    diagnose_runtime(node, probe)
+}
+
+#[derive(Clone, Copy)]
+enum Probe {
+    Skip,
+    Signed,
+    Version,
+}
+
+fn diagnose_runtime(node: Option<&OsStr>, probe: Probe) -> Value {
     let platform = supported();
     let mut checks = vec![check(
         "platform",
@@ -285,11 +305,24 @@ pub fn diagnose(node: Option<&OsStr>) -> Value {
         ));
     }
     let mut detected = None;
-    if platform {
+    if platform && matches!(probe, Probe::Skip) {
+        checks.push(check("node", "node.skipped"));
+    } else if platform {
         match resolve(node) {
-            Ok((path, _open)) => {
-                let probe = launch(&path, PROBE, Vec::new(), 1024)
-                    .ok()
+            Ok((path, open)) => {
+                let trusted = if matches!(probe, Probe::Signed) {
+                    let ok = super::signature::trusted_node(&path, &open);
+                    checks.push(check(
+                        "node.signature",
+                        if ok { "ok" } else { "node.signature_untrusted" },
+                    ));
+                    ok
+                } else {
+                    true
+                };
+                let probe = trusted
+                    .then(|| launch(&path, PROBE, Vec::new(), 1024))
+                    .and_then(Result::ok)
                     .and_then(|bytes| probe_version(&bytes));
                 if let Some((version, arch)) = probe {
                     checks.push(check(
@@ -314,7 +347,7 @@ pub fn diagnose(node: Option<&OsStr>) -> Value {
                         },
                     ));
                     detected = Some(version);
-                } else {
+                } else if trusted {
                     checks.push(check("node", "node.probe_failed"));
                 }
             }

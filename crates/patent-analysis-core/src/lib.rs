@@ -23,5 +23,6 @@ mod normalize;
 mod population;
 pub mod provenance;
 pub mod render;
+pub mod skill_files;
 mod text;
 pub mod verify_report;
