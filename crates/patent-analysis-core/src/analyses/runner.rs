@@ -90,6 +90,19 @@ fn run(
     let population = population::apply(rows, &spec.filters, spec.family.as_ref());
     let params = &spec.document["parameters"];
     let id = spec.document["analysis_id"].as_str().unwrap();
+    if let Some(definition) = contracts::registry::text(id) {
+        let (eligible, data) =
+            crate::text::compute(definition, &population, spec).map_err(RunError::Contract)?;
+        let result = super::basic_helpers::envelope(
+            id,
+            definition.variant(),
+            input_rows,
+            eligible,
+            population,
+            data,
+        );
+        return validate_result(id, &result).map_err(RunError::Contract);
+    }
     if let Some(definition) = contracts::registry::portfolio(id) {
         let result = super::portfolio::analyze(definition, id, input_rows, population, spec)
             .map_err(RunError::Contract)?;

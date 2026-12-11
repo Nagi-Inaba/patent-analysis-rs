@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:patent-analysis:representative-patents-parameters:1.0.0",
+  "title": "representative-patents.v1 parameters",
+  "type": "object",
+  "required": [
+    "analysis_contract_version",
+    "analysis_id",
+    "resolution",
+    "normalization",
+    "population",
+    "parameters"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "analysis_contract_version": {
+      "const": "2.0.0"
+    },
+    "analysis_id": {
+      "const": "representative-patents.v1"
+    },
+    "resolution": {
+      "type": "object"
+    },
+    "normalization": {
+      "type": "object",
+      "required": [
+        "profiles"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "profiles": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "applicant.extended.v1",
+              "name.cjk-compact.v1",
+              "date.auto.v1"
+            ]
+          },
+          "maxItems": 3,
+          "uniqueItems": true
+        }
+      }
+    },
+    "population": {
+      "type": "object"
+    },
+    "parameters": {
+      "$ref": "#/$defs/parameters"
+    }
+  },
+  "$defs": {
+    "parameters": {
+      "type": "object",
+      "required": [
+        "text_roles",
+        "id_role"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "text_roles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "include_kanji_bigrams": {
+          "type": "boolean",
+          "default": false
+        },
+        "use_default_stopwords": {
+          "type": "boolean",
+          "default": true
+        },
+        "extra_stopwords": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "maxItems": 500,
+          "uniqueItems": true
+        },
+        "keep_words": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "maxItems": 500,
+          "uniqueItems": true
+        },
+        "id_role": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "title_role": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "top_k": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50,
+          "default": 10
+        },
+        "mmr_lambda": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.7
+        },
+        "target_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "max_candidates": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 2000,
+          "default": 500
+        }
+      }
+    }
+  }
+}

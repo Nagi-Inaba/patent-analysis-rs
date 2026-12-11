@@ -159,7 +159,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn mcp_exposes_three_new_analyses_without_adding_tools_or_render_handles() {
+    fn mcp_runs_registered_analyses_without_issuing_nonrenderable_handles() {
         let folder = std::env::temp_dir().join(format!("analysis-mcp-{}", std::process::id()));
         let input = folder.join("input");
         let output = folder.join("output");
@@ -175,7 +175,7 @@ mod tests {
         std::fs::create_dir(&output).unwrap();
         std::fs::write(
             input.join("data.csv"),
-            b"Company,Code,Family,Country\nA,A01,f1,JP\nB,B02,f1,US\n",
+            b"Company,Code,Family,Country,Id,Text\nA,A01,f1,JP,1,laser pump\nB,B02,f1,US,2,laser optics\n",
         )
         .unwrap();
         let roots = crate::roots::Roots::parse([
@@ -215,6 +215,30 @@ mod tests {
                 json!({"applicant_role":"applicant","family_role":"family","country_role":"country"}),
                 "matrix",
             ),
+            (
+                "text-keywords.v1",
+                json!({"text":"Text"}),
+                json!({"text_roles":["text"],"min_df":1,"max_df_ratio":1}),
+                "overall",
+            ),
+            (
+                "text-cooccurrence.v1",
+                json!({"text":"Text"}),
+                json!({"text_roles":["text"],"min_df":1,"min_cooccurrence":1}),
+                "edges",
+            ),
+            (
+                "representative-patents.v1",
+                json!({"text":"Text","id":"Id"}),
+                json!({"text_roles":["text"],"id_role":"id","target_id":"1"}),
+                "representatives",
+            ),
+            (
+                "whitespace.v1",
+                json!({"row":"Code","col":"Country"}),
+                json!({"row_role":"row","col_role":"col"}),
+                "opportunities",
+            ),
         ];
         for (index, (id, bindings, parameters, _)) in cases.iter().enumerate() {
             let spec = json!({
@@ -233,7 +257,7 @@ mod tests {
             .lines()
             .map(|line| serde_json::from_str(line).unwrap())
             .collect();
-        assert_eq!(decoded.len(), 5);
+        assert_eq!(decoded.len(), cases.len() + 2);
         assert_eq!(decoded[1]["result"]["tools"], crate::tools::descriptors());
         assert_eq!(decoded[1]["result"]["tools"].as_array().unwrap().len(), 6);
         for (response, (id, _, _, key)) in decoded[2..].iter().zip(cases) {

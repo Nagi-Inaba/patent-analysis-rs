@@ -34,6 +34,7 @@ pub(crate) enum PortfolioAnalysis {
     Rta,
     Diversity,
     Footprint,
+    Whitespace,
 }
 
 impl PortfolioAnalysis {
@@ -42,12 +43,13 @@ impl PortfolioAnalysis {
             Self::Rta => &["applicant_role", "classification_role"],
             Self::Diversity => &["category_role", "group_role", "date_role"],
             Self::Footprint => &["family_role", "applicant_role", "country_role"],
+            Self::Whitespace => &["row_role", "col_role", "applicant_role"],
         }
     }
 
     pub fn variant(self) -> &'static str {
         match self {
-            Self::Rta | Self::Footprint => "matrix",
+            Self::Rta | Self::Footprint | Self::Whitespace => "matrix",
             Self::Diversity => "grouped-metrics",
         }
     }
@@ -58,6 +60,33 @@ pub(crate) fn portfolio(id: &str) -> Option<PortfolioAnalysis> {
         "rta.v1" => Some(PortfolioAnalysis::Rta),
         "portfolio-diversity.v1" => Some(PortfolioAnalysis::Diversity),
         "family-footprint.v1" => Some(PortfolioAnalysis::Footprint),
+        "whitespace.v1" => Some(PortfolioAnalysis::Whitespace),
+        _ => None,
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum TextAnalysis {
+    Keywords,
+    Cooccurrence,
+    Representatives,
+}
+
+impl TextAnalysis {
+    pub fn variant(self) -> &'static str {
+        match self {
+            Self::Keywords => "grouped-metrics",
+            Self::Cooccurrence => "network",
+            Self::Representatives => "ranking",
+        }
+    }
+}
+
+pub(crate) fn text(id: &str) -> Option<TextAnalysis> {
+    match id {
+        "text-keywords.v1" => Some(TextAnalysis::Keywords),
+        "text-cooccurrence.v1" => Some(TextAnalysis::Cooccurrence),
+        "representative-patents.v1" => Some(TextAnalysis::Representatives),
         _ => None,
     }
 }
@@ -68,6 +97,7 @@ pub fn supported(id: &str) -> Result<(), AnalysisContractError> {
         | "concentration.v1" | "lifecycle.v1" => Ok(()),
         id if advanced(id).is_some()
             || portfolio(id).is_some()
+            || text(id).is_some()
             || crate::inventor::contract::variant(id).is_some() =>
         {
             Ok(())

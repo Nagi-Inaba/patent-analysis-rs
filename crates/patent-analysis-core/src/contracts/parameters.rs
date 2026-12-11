@@ -215,11 +215,67 @@ fn advanced_parameters<'a>(
     })
 }
 
+fn text_parameters(params: &Value) -> Result<Parameters<'_>, AnalysisContractError> {
+    let mut roles = params["text_roles"]
+        .as_array()
+        .ok_or(INVALID)?
+        .iter()
+        .map(|name| {
+            name.as_str()
+                .map(trim)
+                .filter(|name| !name.is_empty())
+                .ok_or(INVALID)
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    if roles
+        .iter()
+        .enumerate()
+        .any(|(index, role)| roles[..index].contains(role))
+        || !integers(
+            params,
+            &[
+                "top_n",
+                "min_df",
+                "max_edges",
+                "min_cooccurrence",
+                "top_terms",
+                "top_k",
+                "max_candidates",
+            ],
+        )
+        || params
+            .get("target_id")
+            .and_then(Value::as_str)
+            .is_some_and(|id| trim(id).is_empty())
+    {
+        return Err(INVALID);
+    }
+    for key in ["group_role", "date_role", "id_role", "title_role"] {
+        if params.get(key).is_some() {
+            let name = role(params, key).ok_or(INVALID)?;
+            if roles.contains(&name) {
+                if matches!(key, "group_role" | "date_role") {
+                    return Err(INVALID);
+                }
+            } else {
+                roles.push(name);
+            }
+        }
+    }
+    Ok(Parameters {
+        roles,
+        levels: Vec::new(),
+    })
+}
+
 pub(crate) fn describe<'a>(
     id: &str,
     params: &'a Value,
     runtime: bool,
 ) -> Result<Parameters<'a>, AnalysisContractError> {
+    if registry::text(id).is_some() {
+        return text_parameters(params);
+    }
     if let Some(definition) = registry::portfolio(id) {
         let roles = definition
             .role_parameters()
@@ -231,7 +287,17 @@ pub(crate) fn describe<'a>(
             .iter()
             .enumerate()
             .any(|(index, role)| roles[..index].contains(role))
-            || !integers(params, &["top_n", "start_year", "end_year"])
+            || !integers(
+                params,
+                &[
+                    "top_n",
+                    "start_year",
+                    "end_year",
+                    "top_rows",
+                    "top_cols",
+                    "top_incumbents",
+                ],
+            )
             || matches!((params["start_year"].as_i64(), params["end_year"].as_i64()),
                 (Some(start), Some(end)) if start > end)
         {
@@ -285,7 +351,17 @@ pub(crate) fn describe<'a>(
                 "top_n must be an integer from 1 through 20",
             ));
         }
-    } else if !integers(params, &["top_n", "start_year", "end_year"]) {
+    } else if !integers(
+        params,
+        &[
+            "top_n",
+            "start_year",
+            "end_year",
+            "top_rows",
+            "top_cols",
+            "top_incumbents",
+        ],
+    ) {
         return Err(INVALID);
     }
     if matches!(id, "concentration.v1" | "lifecycle.v1") && roles[0] == roles[1] {

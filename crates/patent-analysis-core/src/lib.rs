@@ -23,4 +23,5 @@ mod normalize;
 mod population;
 pub mod provenance;
 pub mod render;
+mod text;
 pub mod verify_report;

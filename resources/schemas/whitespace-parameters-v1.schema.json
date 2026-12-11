@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:patent-analysis:whitespace-parameters:1.0.0",
+  "title": "whitespace.v1 parameters",
+  "type": "object",
+  "required": [
+    "analysis_contract_version",
+    "analysis_id",
+    "resolution",
+    "normalization",
+    "population",
+    "parameters"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "analysis_contract_version": {
+      "const": "2.0.0"
+    },
+    "analysis_id": {
+      "const": "whitespace.v1"
+    },
+    "resolution": {
+      "type": "object"
+    },
+    "normalization": {
+      "type": "object",
+      "required": [
+        "profiles"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "profiles": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "applicant.extended.v1",
+              "name.cjk-compact.v1",
+              "date.auto.v1"
+            ]
+          },
+          "maxItems": 3,
+          "uniqueItems": true
+        }
+      }
+    },
+    "population": {
+      "type": "object"
+    },
+    "parameters": {
+      "$ref": "#/$defs/parameters"
+    }
+  },
+  "$defs": {
+    "parameters": {
+      "type": "object",
+      "required": [
+        "row_role",
+        "col_role"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "row_role": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "col_role": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "applicant_role": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "top_rows": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 50,
+          "default": 15
+        },
+        "top_cols": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 50,
+          "default": 15
+        },
+        "top_incumbents": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20,
+          "default": 5
+        },
+        "top_n": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 20
+        }
+      }
+    }
+  }
+}

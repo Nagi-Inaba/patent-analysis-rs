@@ -63,6 +63,27 @@ fn tables(id: &str) -> &'static [(&'static str, &'static str)] {
             "points",
             "label total_count quadrant long.previous long.recent long.rate_percent long.state short.previous short.recent short.rate_percent short.state",
         )],
+        "text-keywords.v1" => &[
+            ("overall", "term score doc_freq term_freq"),
+            ("groups", "group document_count"),
+            ("group_terms", "group term score doc_freq term_freq"),
+        ],
+        "text-cooccurrence.v1" => &[
+            ("nodes", "term doc_freq degree weighted_degree community_id"),
+            ("edges", "source target cooccurrence weight"),
+            ("communities", "community_id size top_terms"),
+        ],
+        "representative-patents.v1" => &[
+            (
+                "representatives",
+                "rank id title centroid_similarity mmr_score",
+            ),
+            ("target_similar", "rank id title similarity"),
+        ],
+        "whitespace.v1" => &[(
+            "opportunities",
+            "row col count whitespace_score neighborhood_density scarcity_score incumbent_absence incumbents_present",
+        )],
         "rta.v1" => &[
             (
                 "cells",
@@ -503,7 +524,23 @@ pub fn format_table(
             write_row(data)?;
             continue;
         }
-        for row in table_data[table].as_array().expect("validated table rows") {
+        if table == "group_terms" && id == "text-keywords.v1" {
+            for group in data["groups"].as_array().expect("validated keyword groups") {
+                for entry in group["terms"].as_array().expect("validated terms") {
+                    let mut row = entry.clone();
+                    row["group"] = group["group"].clone();
+                    write_row(&row)?;
+                }
+            }
+        }
+        let rows = match (id, table) {
+            ("text-keywords.v1", "group_terms") => &[][..],
+            ("representative-patents.v1", "target_similar") if table_data[table].is_null() => {
+                &[][..]
+            }
+            _ => table_data[table].as_array().expect("validated table rows"),
+        };
+        for row in rows {
             if table == "series" {
                 for (index, year) in data["x"]
                     .as_array()

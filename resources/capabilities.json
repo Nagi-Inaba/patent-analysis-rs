@@ -866,6 +866,122 @@
       "mcp_public": true,
       "spec_schema": "schemas/family-footprint-parameters-v1.schema.json",
       "result_schema": "schemas/family-footprint-result-v1.schema.json"
+    },
+    {
+      "analysis_id": "text-keywords.v1",
+      "algorithm_version": "1.0.0",
+      "description": "Keyword ranking using document frequency and term weights.",
+      "required_roles": [],
+      "optional_roles": [],
+      "resolution_profiles": [
+        "column-alias.v2"
+      ],
+      "normalization_profiles": [
+        "applicant.extended.v1",
+        "name.cjk-compact.v1",
+        "date.auto.v1"
+      ],
+      "result_variant": "grouped-metrics",
+      "render_marks": [],
+      "limits": {
+        "max_document_tokens": 8192,
+        "max_total_tokens": 1000000,
+        "max_vocabulary": 100000,
+        "max_token_characters": 256,
+        "max_groups": 200,
+        "max_group_contributions": 2000000,
+        "max_top_n": 100
+      },
+      "mcp_public": true,
+      "spec_schema": "schemas/text-keywords-parameters-v1.schema.json",
+      "result_schema": "schemas/text-keywords-result-v1.schema.json"
+    },
+    {
+      "analysis_id": "text-cooccurrence.v1",
+      "algorithm_version": "1.0.0",
+      "description": "Weighted document co-occurrence and deterministic communities.",
+      "required_roles": [],
+      "optional_roles": [],
+      "resolution_profiles": [
+        "column-alias.v2"
+      ],
+      "normalization_profiles": [
+        "applicant.extended.v1",
+        "name.cjk-compact.v1",
+        "date.auto.v1"
+      ],
+      "result_variant": "network",
+      "render_marks": [],
+      "limits": {
+        "max_document_tokens": 8192,
+        "max_total_tokens": 1000000,
+        "max_vocabulary": 100000,
+        "max_token_characters": 256,
+        "max_pair_updates": 10000000,
+        "max_top_terms": 100,
+        "max_edges": 500,
+        "max_label_rounds": 30
+      },
+      "mcp_public": true,
+      "spec_schema": "schemas/text-cooccurrence-parameters-v1.schema.json",
+      "result_schema": "schemas/text-cooccurrence-result-v1.schema.json"
+    },
+    {
+      "analysis_id": "representative-patents.v1",
+      "algorithm_version": "1.0.0",
+      "description": "Diverse patent selection and similarity search over document term vectors.",
+      "required_roles": [],
+      "optional_roles": [],
+      "resolution_profiles": [
+        "column-alias.v2"
+      ],
+      "normalization_profiles": [
+        "applicant.extended.v1",
+        "name.cjk-compact.v1",
+        "date.auto.v1"
+      ],
+      "result_variant": "ranking",
+      "render_marks": [],
+      "limits": {
+        "max_document_tokens": 8192,
+        "max_total_tokens": 1000000,
+        "max_vocabulary": 100000,
+        "max_token_characters": 256,
+        "max_candidates": 2000,
+        "max_top_k": 50,
+        "max_title_characters": 160
+      },
+      "mcp_public": true,
+      "spec_schema": "schemas/representative-patents-parameters-v1.schema.json",
+      "result_schema": "schemas/representative-patents-result-v1.schema.json"
+    },
+    {
+      "analysis_id": "whitespace.v1",
+      "algorithm_version": "1.0.0",
+      "description": "Opportunity scores based on cross-tabulation density, scarcity and applicant coverage.",
+      "required_roles": [],
+      "optional_roles": [],
+      "resolution_profiles": [
+        "column-alias.v2"
+      ],
+      "normalization_profiles": [
+        "applicant.extended.v1",
+        "name.cjk-compact.v1",
+        "date.auto.v1"
+      ],
+      "result_variant": "matrix",
+      "render_marks": [],
+      "limits": {
+        "max_expanded_contributions": 2000000,
+        "max_axis_labels": 100000,
+        "max_rows": 50,
+        "max_columns": 50,
+        "max_incumbents": 20,
+        "max_top_n": 100
+      },
+      "mcp_public": true,
+      "spec_schema": "schemas/whitespace-parameters-v1.schema.json",
+      "result_schema": "schemas/whitespace-result-v1.schema.json"
     }
   ]
 }

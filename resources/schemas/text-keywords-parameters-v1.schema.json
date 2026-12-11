@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:patent-analysis:text-keywords-parameters:1.0.0",
+  "title": "text-keywords.v1 parameters",
+  "type": "object",
+  "required": [
+    "analysis_contract_version",
+    "analysis_id",
+    "resolution",
+    "normalization",
+    "population",
+    "parameters"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "analysis_contract_version": {
+      "const": "2.0.0"
+    },
+    "analysis_id": {
+      "const": "text-keywords.v1"
+    },
+    "resolution": {
+      "type": "object"
+    },
+    "normalization": {
+      "type": "object",
+      "required": [
+        "profiles"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "profiles": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "applicant.extended.v1",
+              "name.cjk-compact.v1",
+              "date.auto.v1"
+            ]
+          },
+          "maxItems": 3,
+          "uniqueItems": true
+        }
+      }
+    },
+    "population": {
+      "type": "object"
+    },
+    "parameters": {
+      "$ref": "#/$defs/parameters"
+    }
+  },
+  "$defs": {
+    "parameters": {
+      "type": "object",
+      "required": [
+        "text_roles"
+      ],
+      "additionalProperties": false,
+      "not": {
+        "required": [
+          "group_role",
+          "date_role"
+        ]
+      },
+      "properties": {
+        "text_roles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "include_kanji_bigrams": {
+          "type": "boolean",
+          "default": false
+        },
+        "use_default_stopwords": {
+          "type": "boolean",
+          "default": true
+        },
+        "extra_stopwords": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "maxItems": 500,
+          "uniqueItems": true
+        },
+        "keep_words": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "maxItems": 500,
+          "uniqueItems": true
+        },
+        "weighting": {
+          "type": "string",
+          "enum": [
+            "tfidf",
+            "bm25"
+          ],
+          "default": "tfidf"
+        },
+        "group_role": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "date_role": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "top_n": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 20
+        },
+        "min_df": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000,
+          "default": 2
+        },
+        "max_df_ratio": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "default": 0.95
+        },
+        "bm25_k1": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10,
+          "default": 1.5
+        },
+        "bm25_b": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.75
+        }
+      }
+    }
+  }
+}

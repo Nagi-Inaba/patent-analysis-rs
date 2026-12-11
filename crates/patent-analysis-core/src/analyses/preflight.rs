@@ -32,11 +32,12 @@ fn role_counts(
     family_date: bool,
     automatic_date: Option<bool>,
     legacy_numeric: bool,
+    force_year: bool,
 ) -> Value {
     let mut missing = 0;
     let mut invalid_date = 0;
     let mut invalid_numeric = 0;
-    let year = matches!(RoleKind::from_role(role, None), RoleKind::Year);
+    let year = force_year || matches!(RoleKind::from_role(role, None), RoleKind::Year);
     for row in &data.rows {
         let value = &row[column];
         if trim(value).is_empty() {
@@ -170,7 +171,7 @@ pub fn preflight(source: &OsStr, root: &OsStr, spec: &ValidatedSpec) -> Result<V
             if let Some(position) = column {
                 add_role(
                     &mut report,
-                    role_counts(role, &data, position, false, None, role == "measure"),
+                    role_counts(role, &data, position, false, None, role == "measure", false),
                 );
             } else {
                 add_role(&mut report, json!({"role": role, "bound": false}));
@@ -195,6 +196,9 @@ pub fn preflight(source: &OsStr, root: &OsStr, spec: &ValidatedSpec) -> Result<V
     let runtime = contracts::runtime_spec(spec).map_err(RunError::Contract)?;
     let spec = runtime.as_ref().unwrap_or(spec);
     let family_date = spec.family.as_ref().and_then(|family| family.date.as_ref());
+    let text_date = (spec.document["analysis_id"] == "text-keywords.v1")
+        .then(|| spec.document["parameters"]["date_role"].as_str().map(trim))
+        .flatten();
     let mut columns = Vec::with_capacity(spec.roles.len());
     for (index, role) in spec.roles.iter().enumerate() {
         match catalog.resolve_roles(
@@ -216,7 +220,15 @@ pub fn preflight(source: &OsStr, root: &OsStr, spec: &ValidatedSpec) -> Result<V
                 };
                 add_role(
                     &mut report,
-                    role_counts(role, &data, column, family_date, automatic_date, false),
+                    role_counts(
+                        role,
+                        &data,
+                        column,
+                        family_date,
+                        automatic_date,
+                        false,
+                        text_date == Some(role.as_str()),
+                    ),
                 );
             }
             Err(error) => {

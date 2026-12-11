@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:patent-analysis:whitespace-result:1.0.0",
+  "title": "whitespace.v1 result",
+  "type": "object",
+  "required": [
+    "total_contributions",
+    "row_count",
+    "col_count",
+    "incumbents",
+    "opportunities"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "total_contributions": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2000000
+    },
+    "row_count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 50
+    },
+    "col_count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 50
+    },
+    "incumbents": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4096
+      },
+      "maxItems": 20
+    },
+    "opportunities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "row",
+          "col",
+          "count",
+          "whitespace_score",
+          "neighborhood_density",
+          "scarcity_score",
+          "incumbent_absence",
+          "incumbents_present"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "row": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "col": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "whitespace_score": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "neighborhood_density": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "scarcity_score": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "incumbent_absence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          },
+          "incumbents_present": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            "maxItems": 20
+          }
+        }
+      },
+      "maxItems": 100
+    }
+  }
+}

@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:patent-analysis:representative-patents-result:1.0.0",
+  "title": "representative-patents.v1 result",
+  "type": "object",
+  "required": [
+    "document_count",
+    "mmr_lambda",
+    "representatives",
+    "target_similar"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "document_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "mmr_lambda": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "representatives": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "rank",
+          "id",
+          "title",
+          "centroid_similarity",
+          "mmr_score"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 160
+          },
+          "centroid_similarity": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "mmr_score": {
+            "type": "number",
+            "minimum": -1,
+            "maximum": 1
+          }
+        }
+      },
+      "maxItems": 50
+    },
+    "target_similar": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "rank",
+              "id",
+              "title",
+              "similarity"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "rank": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 50
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 160
+              },
+              "similarity": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          },
+          "maxItems": 50
+        }
+      ]
+    }
+  }
+}

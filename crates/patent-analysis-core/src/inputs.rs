@@ -209,13 +209,32 @@ impl AnalysisSpec {
             .iter()
             .all(|(name, _)| roles.iter().any(|role| role == name));
         let profiles = Profiles::read(&value);
+        let is_text = value["analysis_id"]
+            .as_str()
+            .and_then(crate::contracts::registry::text)
+            .is_some();
         let normalized_roles = roles
             .iter()
             .map(|name| {
                 let level = levels
                     .iter()
                     .find_map(|(role, level)| (*role == name).then_some(*level));
-                profiles.role(name, RoleKind::from_role(name, level), parameters)
+                let matches = |role: &Value| role.as_str().is_some_and(|role| trim(role) == name);
+                if is_text
+                    && (parameters["text_roles"]
+                        .as_array()
+                        .is_some_and(|roles| roles.iter().any(matches))
+                        || matches(&parameters["id_role"])
+                        || matches(&parameters["title_role"]))
+                {
+                    return RoleKind::RawText;
+                }
+                let base = if is_text && matches(&parameters["date_role"]) {
+                    RoleKind::Year
+                } else {
+                    RoleKind::from_role(name, level)
+                };
+                profiles.role(name, base, parameters)
             })
             .collect();
         let family = match population["family_mode"].as_str()? {

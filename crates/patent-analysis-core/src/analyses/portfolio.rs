@@ -327,6 +327,7 @@ pub(super) fn analyze(
         ),
         PortfolioAnalysis::Diversity => diversity(&population, spec),
         PortfolioAnalysis::Footprint => footprint(&population),
+        PortfolioAnalysis::Whitespace => super::whitespace::compute(&population, spec),
     }?;
     Ok(helpers::envelope(
         id,

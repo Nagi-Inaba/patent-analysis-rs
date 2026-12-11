@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:patent-analysis:text-keywords-result:1.0.0",
+  "title": "text-keywords.v1 result",
+  "type": "object",
+  "required": [
+    "document_count",
+    "vocabulary_size",
+    "weighting",
+    "overall",
+    "groups"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "document_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "vocabulary_size": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100000
+    },
+    "weighting": {
+      "enum": [
+        "tfidf",
+        "bm25"
+      ]
+    },
+    "overall": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/term"
+      },
+      "maxItems": 100
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "group",
+          "document_count",
+          "terms"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "group": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "document_count": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "terms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/term"
+            },
+            "maxItems": 100
+          }
+        }
+      },
+      "maxItems": 200
+    }
+  },
+  "$defs": {
+    "term": {
+      "type": "object",
+      "required": [
+        "term",
+        "score",
+        "doc_freq",
+        "term_freq"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "term": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "score": {
+          "type": "number",
+          "minimum": 0
+        },
+        "doc_freq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "term_freq": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
+}

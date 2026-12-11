@@ -181,6 +181,11 @@ fn period(
         "timeline.v1" => span(&spec["parameters"]).or_else(axis),
         "growth.v1" => span(data),
         "portfolio-diversity.v1" => span(&data["period"]),
+        "text-keywords.v1" if spec["parameters"]["date_role"].is_string() => {
+            let groups = data["groups"].as_array()?;
+            let year = |entry: &Value| entry["group"].as_str()?.parse::<i64>().ok();
+            year(groups.first()?).zip(year(groups.last()?))
+        }
         "lifecycle.v1" => span(&data["window"]),
         "concentration.v1" => axis(),
         "entry-exit.v1" => projected,
@@ -286,6 +291,37 @@ impl Analysis<'_> {
                 profiles,
             ),
         ];
+        if matches!(
+            self.spec.analysis_id(),
+            "text-keywords.v1" | "text-cooccurrence.v1" | "representative-patents.v1"
+        ) {
+            let params = &spec["parameters"];
+            assumptions.push(assumption(
+                "text",
+                "include_kanji_bigrams",
+                "Overlapping Kanji pairs in runs of four or more characters",
+                json!(params["include_kanji_bigrams"] == true),
+            ));
+            assumptions.push(assumption(
+                "text",
+                "use_default_stopwords",
+                "Use the bundled stopword list",
+                json!(params["use_default_stopwords"].as_bool().unwrap_or(true)),
+            ));
+            let data = &self.result["data"];
+            for (key, summary) in [
+                ("weighting", "Document term weighting"),
+                ("metric", "Document co-occurrence weight"),
+                (
+                    "mmr_lambda",
+                    "Weight of centroid similarity in representative selection",
+                ),
+            ] {
+                if let Some(value) = data.get(key) {
+                    assumptions.push(assumption("text", key, summary, value.clone()));
+                }
+            }
+        }
         if let Some(top_n) = spec["parameters"]
             .get("top_n")
             .or_else(|| spec.get("top_n"))

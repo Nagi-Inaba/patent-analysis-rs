@@ -1,5 +1,35 @@
 pub(super) fn embedded_schema(name: &str) -> Option<&'static str> {
     let schema = match name {
+        "text-keywords-parameters-v1.schema.json" => {
+            include_str!("../../../../resources/schemas/text-keywords-parameters-v1.schema.json")
+        }
+        "text-keywords-result-v1.schema.json" => {
+            include_str!("../../../../resources/schemas/text-keywords-result-v1.schema.json")
+        }
+        "text-cooccurrence-parameters-v1.schema.json" => {
+            include_str!(
+                "../../../../resources/schemas/text-cooccurrence-parameters-v1.schema.json"
+            )
+        }
+        "text-cooccurrence-result-v1.schema.json" => {
+            include_str!("../../../../resources/schemas/text-cooccurrence-result-v1.schema.json")
+        }
+        "representative-patents-parameters-v1.schema.json" => {
+            include_str!(
+                "../../../../resources/schemas/representative-patents-parameters-v1.schema.json"
+            )
+        }
+        "representative-patents-result-v1.schema.json" => {
+            include_str!(
+                "../../../../resources/schemas/representative-patents-result-v1.schema.json"
+            )
+        }
+        "whitespace-parameters-v1.schema.json" => {
+            include_str!("../../../../resources/schemas/whitespace-parameters-v1.schema.json")
+        }
+        "whitespace-result-v1.schema.json" => {
+            include_str!("../../../../resources/schemas/whitespace-result-v1.schema.json")
+        }
         "rta-parameters-v1.schema.json" => {
             include_str!("../../../../resources/schemas/rta-parameters-v1.schema.json")
         }

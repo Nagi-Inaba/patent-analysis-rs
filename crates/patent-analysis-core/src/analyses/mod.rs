@@ -27,6 +27,7 @@ mod shared_involvement;
 mod tables;
 mod timeline;
 mod uniqueness;
+mod whitespace;
 
 pub use preflight::preflight;
 pub use runner::{Lineage, RunError, analyze, analyze_recorded, analyze_with_as_of};

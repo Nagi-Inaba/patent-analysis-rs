@@ -1,12 +1,12 @@
 # patent-analysis-rs
 
-ローカル特許データ（CSV / JSON）を対象に、決定論的なデータ検査・結合・32種類の定量分析・28種類のSVGグラフ描画・ローカルstdio MCPサーバーを提供する Windows x64 向け Rust ツール群です。
+ローカル特許データ（CSV / JSON）を対象に、決定論的なデータ検査・結合・36種類の定量分析・28種類のSVGグラフ描画・ローカルstdio MCPサーバーを提供する Windows x64 向け Rust ツール群です。
 
 Python ランタイムなしで単独実行できます（SVG描画および描画ランタイム診断には Node.js `24.22.1` を使用します）。
 
 ## 提供バイナリ
 
-- `patent-analysis`: データ検査、データ結合、Spec・データセット事前検証、32種類の分析、CSV/テキスト表出力、28マークのSVG描画を行う CLI
+- `patent-analysis`: データ検査、データ結合、Spec・データセット事前検証、36種類の分析、CSV/テキスト表出力、28マークのSVG描画を行う CLI
 - `patent-analysis-mcp`: 許可ルート境界付きで 6 ツールを提供するローカル stdio MCP サーバー
 
 ## Python版からの高速化・省メモリ効果
@@ -109,7 +109,7 @@ patent-analysis diff baseline.csv current.json --key Id --applicant-col Applican
 
 既定の出力はJSONです。出願人と分類の列を指定すると、複数値をセミコロンまたは縦線で区切って件数を集計します。増減上位は `--top-n` で件数を指定できます。基準件数が0の増減率は `null` です。ステータスは継続するキーだけを比較します。追加・削除のキー一覧は別々に最大1,000件で、要約には全件数を表示します。
 
-## 対応する分析（32種）と SVG 描画マーク（28種）
+## 対応する分析（36種）と SVG 描画マーク（28種）
 
 全カタログと各パラメータ・結果スキーマは `patent-analysis capabilities --json` および `patent-analysis schema <name>` で取得できます。
 
@@ -124,6 +124,19 @@ patent-analysis diff baseline.csv current.json --key Id --applicant-col Applican
 - `rta.v1` は `applicant_role` と `classification_role` で出願人と技術分類を指定します。複数値の組はそれぞれ1件と数えます。分母が0のセルのRTAは `null` です。RTAが1を超える組を特化上位として返します。上位件数は `top_n` で指定できます。
 - `portfolio-diversity.v1` は `category_role` の構成に対するHHI、シャノンエントロピー（自然対数）、均等度、ジニ係数、CR4を計算します。`group_role` があればグループ別も返します。`date_role`、`start_year`、`end_year` の3項目を指定すると、両端年の対象行数からCAGRを計算します。開始年の件数が0か、開始年と終了年が同じ場合は `null` です。
 - `family-footprint.v1` は `family_role`、`applicant_role`、`country_role` を使い、ファミリー内の行数、出願人×国・地域コードの行数とファミリー数を集計します。複数国比率の分母は有効な2文字の国・地域コードを1件以上持つファミリーです。母集団は `family_mode: "records"` を指定します。
+
+### テキストと空白領域の分析
+
+分析Specの `text_roles` に、タイトルや要約などの1〜4列を指定します。テキストをNFKCで正規化し、英数字、カタカナ、漢字の語に分けます。たとえば `CO2`、`li-ion`、`センサー`、`熱交換器` を保持します。
+
+- `text-keywords.v1` はTF-IDFまたはBM25で特徴語を集計します。`min_df` と `max_df_ratio` で対象語を絞れます。`group_role` でグループ別、または `date_role` で年別に集計するときも、文書頻度の重みは母集団全体から計算します。
+- `text-cooccurrence.v1` は同じ文書に現れる語を結びます。Jaccard、Dice、コサイン、PMI、リフトから重みを選べます。コミュニティは正の重みを使い、ラベルを最大30回同期更新して求めます。
+- `representative-patents.v1` は、母集団の中心に近く、すでに選んだ文献と似すぎない公報を選びます。空でない文書には一意な `id_role` が必要です。`target_id` を指定すると、その公報と似ている文献も返します。
+- `whitespace.v1` は `row_role` と `col_role` の上位区分を掛け合わせ、周辺の出現数が多く、セルの出現数が少ない組を上位に並べます。`applicant_role` を指定すると、母集団の上位出願人の不在も考慮します。対象出願人がいない場合、不在度の加点は0です。
+
+定型語は既定で集計から除外します。`extra_stopwords` で除外語を足し、`keep_words` で残す語を指定できます。`include_kanji_bigrams` を有効にすると、漢字が4字以上続く箇所から、元の語に加えて重なり合う2字の組も数えます。上限は1文書8,192トークン、全体100万トークン、語彙10万語です。トークン数の上限は除外語を取り除く前に適用します。
+
+4分析ともJSONとCSV／テキスト表に出力でき、MCPからも集計できます。
 
 ### 正規化と公開遅延
 

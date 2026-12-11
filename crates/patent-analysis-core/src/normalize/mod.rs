@@ -16,6 +16,7 @@ pub enum RoleKind {
     Applicant(bool, bool),
     CompactName,
     AutoYear,
+    RawText,
     Classification(classification::Level),
     Year,
     Text,
@@ -99,6 +100,13 @@ impl RoleKind {
     }
 
     pub fn normalize(self, value: &str) -> Result<Vec<String>, InspectError> {
+        if matches!(self, Self::RawText) {
+            return Ok(if trim(value).is_empty() {
+                Vec::new()
+            } else {
+                vec![value.to_owned()]
+            });
+        }
         let parts = multi_value::split(
             value,
             matches!(self, Self::Classification(_) | Self::Applicant(true, _)),
@@ -116,7 +124,7 @@ impl RoleKind {
                     .map_or_else(String::new, |value| format!("{:04}", value.year())),
                 Self::Classification(level) => classification::format(part, level),
                 Self::Year => year::extract_year(part).to_owned(),
-                Self::Text => unreachable!(),
+                Self::Text | Self::RawText => unreachable!(),
             };
             if !normalized.is_empty()
                 && seen.insert(if let Self::Applicant(_, extended) = self {

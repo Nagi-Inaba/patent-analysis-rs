@@ -432,11 +432,11 @@ fn merge_applies_the_combined_column_limit_before_publication() {
 }
 
 #[test]
-fn catalog_keeps_old_marks_and_adds_three_public_analyses() {
+fn catalog_keeps_old_marks_and_lists_public_analyses() {
     let f = Fixture::new();
     let catalog = json_success(&f.run(&["capabilities", "--json"]));
     let items = catalog["analyses"].as_array().unwrap();
-    assert_eq!(items.len(), 32);
+    assert_eq!(items.len(), 36);
     assert_eq!(
         items
             .iter()
@@ -445,7 +445,15 @@ fn catalog_keeps_old_marks_and_adds_three_public_analyses() {
             .len(),
         28
     );
-    for name in ["rta", "portfolio-diversity", "family-footprint"] {
+    for name in [
+        "rta",
+        "portfolio-diversity",
+        "family-footprint",
+        "text-keywords",
+        "text-cooccurrence",
+        "representative-patents",
+        "whitespace",
+    ] {
         for kind in ["parameters", "result"] {
             let filename = format!("{name}-{kind}-v1.schema.json");
             let schema = json_success(&f.run(&["schema", &filename, "--json"]));
@@ -806,4 +814,260 @@ fn diff_truncates_sorted_keys_without_losing_summary_counts() {
             .into_iter()
             .all(|command| text(&help).contains(command))
     );
+}
+
+fn read_fixture_json(f: &Fixture, name: &str) -> Value {
+    serde_json::from_slice(&fs::read(f.0.join(name)).unwrap()).unwrap()
+}
+
+#[test]
+fn keywords_use_global_document_frequency_and_keep_repeated_segments() {
+    let f = Fixture::new();
+    f.write("data.csv", "Text,Other,Group,Period\nalpha;alpha,pump,A,20240509\nalpha,optics,B,2025/1/2\nthe,invention,A,2020\n");
+    let group = json!({"text":"Text","other":"Other","group":"Group"});
+    let base =
+        json!({"text_roles":["text","other"],"group_role":"group","min_df":1,"max_df_ratio":1});
+    f.spec("text-keywords.v1", group.clone(), base.clone(), json!([]));
+    let result = json_success(&f.analyze(&["--json"]));
+    let data = &result["data"];
+    assert_eq!(data["document_count"], 2);
+    assert_eq!(data["vocabulary_size"], 3);
+    assert_eq!(data["overall"][0]["term"], "alpha");
+    assert_eq!(data["overall"][0]["doc_freq"], 2);
+    assert_eq!(data["overall"][0]["term_freq"], 3);
+    near(&data["overall"][0]["score"], 7.0 / 6.0);
+    near(
+        &data["overall"][1]["score"],
+        ((3.0_f64 / 2.0).ln() + 1.0) / 2.0,
+    );
+    assert_eq!(data["groups"][0]["document_count"], 1);
+    let alpha = data["groups"][0]["terms"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["term"] == "alpha")
+        .unwrap();
+    near(&alpha["score"], 2.0 / 3.0);
+    let csv = f.analyze(&["--format", "csv"]);
+    assert!(text(&csv).contains("text-keywords.v1,group_terms,alpha,"));
+    let rendered_table = f.analyze(&["--format", "text"]);
+    assert!(text(&rendered_table).contains("[group_terms]"));
+
+    let mut bm25 = base.clone();
+    bm25["weighting"] = json!("bm25");
+    bm25["bm25_k1"] = json!(0);
+    f.spec("text-keywords.v1", group.clone(), bm25, json!([]));
+    let result = json_success(&f.analyze(&["--json"]));
+    assert_eq!(result["data"]["overall"][0]["term"], "optics");
+    assert_eq!(result["data"]["overall"][1]["term"], "pump");
+    near(
+        &result["data"]["overall"][0]["score"],
+        std::f64::consts::LN_2,
+    );
+    near(&result["data"]["overall"][2]["score"], 2.0 * (1.2_f64).ln());
+
+    let mut filtered = base;
+    filtered["min_df"] = json!(2);
+    filtered["max_df_ratio"] = json!(0.95);
+    f.spec("text-keywords.v1", group, filtered, json!([]));
+    let result = json_success(&f.analyze(&["--json"]));
+    assert_eq!(result["data"]["overall"], json!([]));
+    assert_eq!(result["data"]["groups"][0]["document_count"], 1);
+
+    let mut year =
+        json!({"text_roles":["text","other"],"date_role":"observed","min_df":1,"max_df_ratio":1});
+    let bindings = json!({"text":"Text","other":"Other","observed":"Period"});
+    f.spec(
+        "text-keywords.v1",
+        bindings.clone(),
+        year.clone(),
+        json!(["date.auto.v1"]),
+    );
+    let dated = json_success(&f.analyze(&["--json", "--manifest", "keywords.json"]));
+    assert_eq!(dated["data"]["groups"][0]["group"], "2024");
+    assert_eq!(dated["data"]["groups"][1]["group"], "2025");
+    let manifest = read_fixture_json(&f, "keywords.json");
+    assert_eq!(
+        manifest["public_lineage"]["year_range"],
+        json!({"start_year":2024,"end_year":2025})
+    );
+    assert_eq!(
+        manifest["public_lineage"]["column_bindings"]["observed"],
+        "Period"
+    );
+    year["group_role"] = json!("observed");
+    f.spec("text-keywords.v1", bindings, year, json!([]));
+    assert_eq!(f.analyze(&["--json"]).status.code(), Some(2));
+}
+
+#[test]
+fn text_cooccurrence_projects_top_edges_and_relabels_communities() {
+    let f = Fixture::new();
+    f.write(
+        "data.csv",
+        "Text\nalpha beta gamma\nalpha beta\nbeta delta\ngamma\n",
+    );
+    f.spec(
+        "text-cooccurrence.v1",
+        json!({"body":"Text"}),
+        json!({"text_roles":["body"],"min_df":1,"min_cooccurrence":1,"max_edges":2}),
+        json!([]),
+    );
+    let result = json_success(&f.analyze(&["--json", "--manifest", "network.json"]));
+    let data = &result["data"];
+    assert_eq!(data["document_count"], 4);
+    assert_eq!(data["edges"][0]["source"], "alpha");
+    assert_eq!(data["edges"][0]["target"], "beta");
+    assert_eq!(data["edges"][0]["cooccurrence"], 2);
+    near(&data["edges"][0]["weight"], 2.0 / 3.0);
+    assert_eq!(data["edges"][1]["source"], "alpha");
+    assert_eq!(data["edges"][1]["target"], "gamma");
+    assert_eq!(data["edges"].as_array().unwrap().len(), 2);
+    assert_eq!(data["nodes"][0]["degree"], 2);
+    near(&data["nodes"][0]["weighted_degree"], 1.0);
+    assert_eq!(data["nodes"][2]["degree"], 0);
+    assert_eq!(
+        data["communities"][0],
+        json!({"community_id":0,"size":2,"top_terms":["beta","gamma"]})
+    );
+    assert!(text(&f.analyze(&["--format", "text"])).contains("[communities]"));
+    assert_eq!(
+        read_fixture_json(&f, "network.json")["public_lineage"]["output"]["analysis_id"],
+        "text-cooccurrence.v1"
+    );
+}
+
+#[test]
+fn representatives_use_cosines_and_reject_empty_or_ambiguous_targets() {
+    let f = Fixture::new();
+    f.write(
+        "data.csv",
+        "Id,Text,Title\nB,alpha,Repeated\nA,alpha,First\nC,beta,Different\nD,the invention,Empty\n",
+    );
+    let bindings = json!({"patent":"Id","text":"Text","title":"Title"});
+    let params = json!({"id_role":"patent","text_roles":["text"],"title_role":"title","top_k":3,
+        "mmr_lambda":0.5,"target_id":"A"});
+    f.spec(
+        "representative-patents.v1",
+        bindings.clone(),
+        params.clone(),
+        json!([]),
+    );
+    let result = json_success(&f.analyze(&["--json", "--manifest", "representatives.json"]));
+    let data = &result["data"];
+    assert_eq!(data["document_count"], 3);
+    assert_eq!(data["representatives"][0]["id"], "A");
+    assert_eq!(data["representatives"][1]["id"], "C");
+    assert_eq!(data["representatives"][2]["id"], "B");
+    near(
+        &data["representatives"][0]["centroid_similarity"],
+        2.0 / 5.0_f64.sqrt(),
+    );
+    near(
+        &data["representatives"][1]["mmr_score"],
+        0.5 / 5.0_f64.sqrt(),
+    );
+    assert_eq!(data["target_similar"][0]["id"], "B");
+    near(&data["target_similar"][0]["similarity"], 1.0);
+    near(&data["target_similar"][1]["similarity"], 0.0);
+    assert_eq!(
+        read_fixture_json(&f, "representatives.json")["reproducibility_params"]["spec"]["parameters"]
+            ["target_id"],
+        "A"
+    );
+    for target in ["D", "UNKNOWN"] {
+        let mut bad = params.clone();
+        bad["target_id"] = json!(target);
+        f.spec(
+            "representative-patents.v1",
+            bindings.clone(),
+            bad,
+            json!([]),
+        );
+        assert_eq!(f.analyze(&["--json"]).status.code(), Some(2));
+    }
+    let mut no_target = params;
+    no_target.as_object_mut().unwrap().remove("target_id");
+    f.spec("representative-patents.v1", bindings, no_target, json!([]));
+    assert_eq!(
+        json_success(&f.analyze(&["--json"]))["data"]["target_similar"],
+        Value::Null
+    );
+    assert!(text(&f.analyze(&["--format", "text"])).contains("[target_similar]"));
+    f.write(
+        "data.csv",
+        "Id,Text,Title\nA,pump,First\nA,optics,Duplicate\n",
+    );
+    assert_eq!(f.analyze(&["--json"]).status.code(), Some(2));
+}
+
+#[test]
+fn whitespace_scores_the_projected_matrix_and_preserves_empty_cells() {
+    let f = Fixture::new();
+    f.write(
+        "data.csv",
+        "Row,Column,Company\nA,X,P\nA,X,P\nA|A,Y,Q\nB,Y,Q\n",
+    );
+    let params =
+        json!({"row_role":"row","col_role":"col","applicant_role":"applicant","top_incumbents":2});
+    f.spec(
+        "whitespace.v1",
+        json!({"row":"Row","col":"Column","applicant":"Company"}),
+        params,
+        json!([]),
+    );
+    let result = json_success(&f.analyze(&["--json", "--manifest", "whitespace.json"]));
+    let data = &result["data"];
+    assert_eq!(data["total_contributions"], 4);
+    assert_eq!(data["row_count"], 2);
+    assert_eq!(data["col_count"], 2);
+    assert_eq!(data["incumbents"], json!(["P", "Q"]));
+    let best = &data["opportunities"][0];
+    assert_eq!(best["row"], "B");
+    assert_eq!(best["col"], "X");
+    assert_eq!(best["count"], 0);
+    near(&best["neighborhood_density"], 2.0 / 3.0);
+    near(&best["scarcity_score"], 1.0);
+    near(&best["incumbent_absence"], 1.0);
+    near(&best["whitespace_score"], 0.85);
+    assert_eq!(data["opportunities"][1]["incumbents_present"], json!(["Q"]));
+    assert_eq!(
+        read_fixture_json(&f, "whitespace.json")["public_lineage"]["column_bindings"]["col"],
+        "Column"
+    );
+    assert!(text(&f.analyze(&["--format", "csv"])).contains("whitespace.v1,opportunities,B,X,0,"));
+
+    f.spec(
+        "whitespace.v1",
+        json!({"row":"Row","col":"Column"}),
+        json!({"row_role":"row","col_role":"col"}),
+        json!([]),
+    );
+    let without = json_success(&f.analyze(&["--json"]));
+    let best = &without["data"]["opportunities"][0];
+    assert_eq!(best["incumbent_absence"], Value::Null);
+    near(&best["whitespace_score"], 0.55 * (2.0 / 3.0) + 0.45);
+    f.write("data.csv", "Row,Column,Company\n,X,P\n");
+    let empty = json_success(&f.analyze(&["--json"]));
+    assert_eq!(empty["data"]["opportunities"], json!([]));
+    assert_eq!(empty["data"]["total_contributions"], 0);
+}
+
+#[test]
+fn oversized_text_is_a_sanitized_contract_error() {
+    let f = Fixture::new();
+    f.write(
+        "data.csv",
+        "Text\n".to_owned() + &"sampletoken ".repeat(8193),
+    );
+    f.spec(
+        "text-keywords.v1",
+        json!({"text":"Text"}),
+        json!({"text_roles":["text"]}),
+        json!([]),
+    );
+    let result = f.analyze(&["--json", "--manifest", "should-not-exist.json"]);
+    assert_eq!(result.status.code(), Some(2));
+    assert!(!String::from_utf8_lossy(&result.stdout).contains("sampletoken"));
+    assert!(!f.0.join("should-not-exist.json").exists());
 }
