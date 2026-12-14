@@ -226,8 +226,6 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked
 ```
 
-Unicode 16.0.0 の文字分類テーブルを再生成する場合は `scripts/generate_unicode.py` を使用します。
-
 ## ライセンス
 
 Apache License 2.0（[LICENSE](LICENSE)）。同梱レンダラーバンドルに含まれるサードパーティコンポーネントのライセンス表記は [resources/renderer/THIRD_PARTY_NOTICES.txt](resources/renderer/THIRD_PARTY_NOTICES.txt) を参照してください。
